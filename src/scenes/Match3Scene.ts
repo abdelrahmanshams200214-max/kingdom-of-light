@@ -85,6 +85,7 @@ interface AmbientMote {
 
 export interface Match3SceneInitData {
   levelId?: string;
+  openW1Choice?: boolean;
 }
 
 export class Match3Scene extends Phaser.Scene {
@@ -147,6 +148,7 @@ export class Match3Scene extends Phaser.Scene {
   private nextGlitchIntervalSec = 10;
   private activeTimers: Phaser.Time.TimerEvent[] = [];
   private sceneDisposed = false;
+  private openW1ChoiceOnCreate = false;
 
   constructor() {
     super({ key: 'Match3Scene' });
@@ -154,6 +156,7 @@ export class Match3Scene extends Phaser.Scene {
 
   public init(data?: Match3SceneInitData): void {
     this.services = this.game.registry.get(REGISTRY_SERVICES_KEY) as GameRuntimeServices;
+    this.openW1ChoiceOnCreate = Boolean(data?.openW1Choice);
     const requestedId = data?.levelId ?? this.services.saveData.currentLevelId;
     this.currentLevel = this.resolveW1Level(requestedId);
     this.services.saveData.currentLevelId = this.currentLevel.id;
@@ -187,7 +190,12 @@ export class Match3Scene extends Phaser.Scene {
     this.initPools();
     this.mountOverlays();
     this.setupInputs();
-    this.startLevelState(this.currentLevel, true);
+    this.startLevelState(this.currentLevel, !this.openW1ChoiceOnCreate);
+
+    if (this.openW1ChoiceOnCreate) {
+      this.openW1ChoiceOnCreate = false;
+      this.openChapter1Choice();
+    }
 
     this.unsubscribeI18n = this.services.i18n.subscribe(() => {
       this.syncHud();
@@ -1501,12 +1509,30 @@ export class Match3Scene extends Phaser.Scene {
   private advanceToNextLevel(): void {
     this.services.audio.playUiClick();
     if (this.currentLevel.id === 'w1_l5') {
-      this.openChapter1Choice();
+      this.launchMiniGame('w1_mg1', 'w1_choice');
       return;
     }
     const nextId = this.getNextW1LevelId();
     if (!nextId) return;
     this.startLevelState(this.resolveW1Level(nextId), true);
+  }
+
+  private launchMiniGame(
+    miniGameLevelId: 'w1_mg1' | 'w2_mg1' | 'w3_mg1' | 'w4_mg1',
+    returnTo: 'match3' | 'w1_choice' = 'match3'
+  ): void {
+    const sceneMap: Record<'w1_mg1' | 'w2_mg1' | 'w3_mg1' | 'w4_mg1', string> = {
+      w1_mg1: 'ProtectDrawScene',
+      w2_mg1: 'DigPathScene',
+      w3_mg1: 'TangledChainsScene',
+      w4_mg1: 'MirrorTrapScene'
+    };
+    this.services.audio.playUiClick();
+    this.scene.start(sceneMap[miniGameLevelId], {
+      levelId: miniGameLevelId,
+      returnTo,
+      returnLevelId: this.currentLevel.id
+    });
   }
 
   private openChapter1Choice(): void {
@@ -1917,6 +1943,9 @@ export class Match3Scene extends Phaser.Scene {
       },
       onOpenW1Choice: () => {
         this.openChapter1Choice();
+      },
+      onLaunchMiniGame: (mgId) => {
+        this.launchMiniGame(mgId, mgId === 'w1_mg1' ? 'w1_choice' : 'match3');
       },
       onResetSave: () => this.handleResetSave()
     });

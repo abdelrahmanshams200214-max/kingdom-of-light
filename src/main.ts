@@ -1,8 +1,20 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from './config/balance';
+import type { BaseMiniGameScene } from './minigames/BaseMiniGameScene';
+import { DigPathScene } from './minigames/DigPathScene';
+import { MirrorTrapScene } from './minigames/MirrorTrapScene';
+import { ProtectDrawScene } from './minigames/ProtectDrawScene';
+import { TangledChainsScene } from './minigames/TangledChainsScene';
 import { BootScene, REGISTRY_SERVICES_KEY, type GameRuntimeServices } from './scenes/BootScene';
 import { Match3Scene } from './scenes/Match3Scene';
 import { TitleScene } from './scenes/TitleScene';
+
+const MINIGAME_SCENE_KEYS = [
+  'ProtectDrawScene',
+  'DigPathScene',
+  'TangledChainsScene',
+  'MirrorTrapScene'
+] as const;
 
 const DPR_CAP = Math.min(window.devicePixelRatio || 1, 2);
 document.documentElement.dataset.dprCap = String(DPR_CAP);
@@ -25,7 +37,15 @@ const config: Phaser.Types.Core.GameConfig = {
     roundPixels: true,
     antialias: false
   },
-  scene: [BootScene, TitleScene, Match3Scene]
+  scene: [
+    BootScene,
+    TitleScene,
+    Match3Scene,
+    ProtectDrawScene,
+    DigPathScene,
+    TangledChainsScene,
+    MirrorTrapScene
+  ]
 };
 
 const game = new Phaser.Game(config);
@@ -38,6 +58,12 @@ function persistAndPause(): void {
   if (game.scene.isActive('Match3Scene')) {
     const m3 = game.scene.getScene('Match3Scene') as Match3Scene | undefined;
     m3?.pauseFromVisibility();
+  }
+  for (const key of MINIGAME_SCENE_KEYS) {
+    if (game.scene.isActive(key)) {
+      const mg = game.scene.getScene(key) as BaseMiniGameScene | undefined;
+      mg?.pauseFromVisibility();
+    }
   }
 }
 

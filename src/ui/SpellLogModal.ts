@@ -13,6 +13,7 @@ export interface SettingsModalCallbacks {
   onSimulate24h: () => void;
   onToggleBloodDebug: () => void;
   onOpenW1Choice: () => void;
+  onLaunchMiniGame: (mgId: 'w1_mg1' | 'w2_mg1' | 'w3_mg1' | 'w4_mg1') => void;
   onResetSave: () => void;
 }
 
@@ -483,7 +484,44 @@ export class SpellLogModal {
     openChoiceBtn.style.width = '100%';
     openChoiceBtn.style.marginTop = '8px';
 
-    devDetails.append(devSummary, devGrid, openChoiceBtn);
+    // Quick Mini-Game Launcher (w1_mg1 .. w4_mg1)
+    const mgTitle = document.createElement('div');
+    mgTitle.className = 'kol-chapter-title';
+    mgTitle.style.marginTop = '8px';
+    mgTitle.textContent = this.i18n.t({
+      ar: 'مختبر أحداث النجاة (Matter.js)',
+      en: 'Survival Mini-Games Lab (Matter.js)'
+    });
+
+    const mgGrid = document.createElement('div');
+    mgGrid.style.display = 'grid';
+    mgGrid.style.gridTemplateColumns = 'repeat(2, 1fr)';
+    mgGrid.style.gap = '6px';
+    mgGrid.style.marginTop = '6px';
+
+    const mgDefs: Array<{ id: 'w1_mg1' | 'w2_mg1' | 'w3_mg1' | 'w4_mg1'; ar: string; en: string }> = [
+      { id: 'w1_mg1', ar: 'w1: طباشير الختم', en: 'w1: Runic Chalk' },
+      { id: 'w2_mg1', ar: 'w2: رماد الأرشيف', en: 'w2: Archive Ash' },
+      { id: 'w3_mg1', ar: 'w3: سلاسل الأسوار', en: 'w3: Rampart Chains' },
+      { id: 'w4_mg1', ar: 'w4: حصر المرآة', en: 'w4: Mirror Trap' }
+    ];
+
+    for (const def of mgDefs) {
+      const b = makeToggleBtn(
+        `btn-launch-${def.id}`,
+        this.i18n.t({ ar: def.ar, en: def.en }),
+        false,
+        () => {
+          this.close();
+          cb.onLaunchMiniGame(def.id);
+        }
+      );
+      b.style.fontSize = '11px';
+      b.style.padding = '6px 6px';
+      mgGrid.append(b);
+    }
+
+    devDetails.append(devSummary, devGrid, openChoiceBtn, mgTitle, mgGrid);
 
     body.append(prefsGroup, jumpBlock, labBlock, devDetails);
     card.append(header, body);

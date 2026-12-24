@@ -9,8 +9,8 @@ import type {
 } from '../types/gameTypes';
 
 const BRIDGE_MG1_NOTICE: LocalizedText = {
-  ar: 'تمهيد: تراجع شرر الشرخ مؤقتاً (حدث النجاة الفيزيائي w1_mg1 سيُضاف في المرحلة 5)... وفجأة يظهر أخوكِ الثالث أمام البوابة!',
-  en: 'Prelude: The fissure sparks subside for now (the w1_mg1 survival event arrives in Milestone 5)... suddenly your third brother rushes to the gate!'
+  ar: 'بعد أن صددتِ شرر الشرخ بطباشير الختم، يندفع أخوكِ الثالث مذعوراً نحو البوابة!',
+  en: 'As the fissure sparks retreat behind your runic chalk, your third brother rushes to the gate in panic!'
 };
 
 const CHAPTER1_COMPLETE_TITLE: LocalizedText = {
@@ -19,8 +19,8 @@ const CHAPTER1_COMPLETE_TITLE: LocalizedText = {
 };
 
 const CHAPTER1_EPILOGUE_BODY: LocalizedText = {
-  ar: 'سقط الطلاء الوردي إلى الأبد، وانفتح السرداب أسفل الحديقة. الفصل الثاني («أروقة الصمت») وحدث النجاة بالرسم الروني (w1_mg1) قادمان في المرحلتين 5 و6.',
-  en: 'The rosy veil has fallen forever, revealing the crypt beneath the garden. Chapter 2 ("Halls of Silence") and the runic survival event (w1_mg1) arrive in Milestones 5 & 6.'
+  ar: 'سقط الطلاء الوردي إلى الأبد، وانفتح السرداب أسفل الحديقة. الفصول 2–4 وخريطة العوالم والنهايات الأربع قادمة في المرحلة 6.',
+  en: 'The rosy veil has fallen forever, revealing the crypt beneath the garden. Chapters 2–4, the World Map, and all four endings arrive in Milestone 6.'
 };
 
 export interface ChapterCompletePayload {
