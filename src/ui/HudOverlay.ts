@@ -5,9 +5,12 @@ import type {
   LevelGoal,
   LocalizedText,
   Match3OverlayMode,
+  PortraitCrackLevel,
   PortraitKey,
   PrincessVitalsState
 } from '../types/gameTypes';
+
+const CH1_STAGES = ['w1_l1', 'w1_l2', 'w1_l3', 'w1_l4', 'w1_l5'];
 
 export interface GoalProgressItem {
   goal: LevelGoal;
@@ -23,6 +26,8 @@ export interface HudSnapshot {
   vitals: PrincessVitalsState;
   lowMana: boolean;
   portraitKey: PortraitKey;
+  portraitCrackLevel: PortraitCrackLevel;
+  unlockedLevelIds: string[];
   altarSlots: [ElementType | null, ElementType | null];
   discoveredSpellsCount: number;
   totalSpellsCount: number;
@@ -51,9 +56,12 @@ export class HudOverlay {
   private readonly callbacks: HudCallbacks;
   private readonly runeIcons: Record<ElementType, string>;
   private readonly portraitIcons: Record<PortraitKey, string>;
+  private readonly crackIcons: Record<1 | 2 | 3, string>;
 
   private containerEl: HTMLDivElement | null = null;
   private portraitImg: HTMLImageElement | null = null;
+  private portraitCrackImg: HTMLImageElement | null = null;
+  private chapterPips: HTMLSpanElement[] = [];
   private movesLabelEl: HTMLSpanElement | null = null;
   private movesValEl: HTMLSpanElement | null = null;
   private scoreLabelEl: HTMLSpanElement | null = null;
@@ -97,13 +105,15 @@ export class HudOverlay {
     i18n: I18nSystem,
     callbacks: HudCallbacks,
     runeIcons: Record<ElementType, string>,
-    portraitIcons: Record<PortraitKey, string>
+    portraitIcons: Record<PortraitKey, string>,
+    crackIcons: Record<1 | 2 | 3, string>
   ) {
     this.root = overlayRoot;
     this.i18n = i18n;
     this.callbacks = callbacks;
     this.runeIcons = runeIcons;
     this.portraitIcons = portraitIcons;
+    this.crackIcons = crackIcons;
     this.mount();
   }
 
@@ -125,6 +135,29 @@ export class HudOverlay {
       this.portraitImg.src = this.portraitIcons[snapshot.portraitKey];
       this.portraitImg.alt = snapshot.portraitKey;
     }
+
+    if (this.portraitCrackImg) {
+      const crackLevel = snapshot.portraitCrackLevel;
+      if (crackLevel !== 0) {
+        this.portraitCrackImg.src = this.crackIcons[crackLevel];
+        this.portraitCrackImg.hidden = false;
+      } else {
+        this.portraitCrackImg.hidden = true;
+      }
+    }
+
+    const curIdx = CH1_STAGES.indexOf(snapshot.levelId);
+    this.chapterPips.forEach((pip, idx) => {
+      const stageId = CH1_STAGES[idx];
+      const isCurrent = idx === curIdx;
+      const isDone =
+        !isCurrent &&
+        (idx < curIdx ||
+          (idx + 1 < CH1_STAGES.length && snapshot.unlockedLevelIds.includes(CH1_STAGES[idx + 1])) ||
+          (stageId === 'w1_l5' && snapshot.unlockedLevelIds.includes('w1_choice')));
+      pip.classList.toggle('is-current', isCurrent);
+      pip.classList.toggle('is-done', isDone);
+    });
 
     if (this.movesLabelEl) {
       this.movesLabelEl.textContent = this.i18n.label(
@@ -307,8 +340,14 @@ export class HudOverlay {
     portraitBox.className = 'kol-portrait-box';
     const portraitImg = document.createElement('img');
     portraitImg.className = 'kol-portrait-img';
-    portraitBox.append(portraitImg);
+    const portraitCrackImg = document.createElement('img');
+    portraitCrackImg.id = 'hud-portrait-crack';
+    portraitCrackImg.className = 'kol-portrait-crack';
+    portraitCrackImg.hidden = true;
+    portraitCrackImg.alt = '';
+    portraitBox.append(portraitImg, portraitCrackImg);
     this.portraitImg = portraitImg;
+    this.portraitCrackImg = portraitCrackImg;
 
     const mainCol = document.createElement('div');
     mainCol.className = 'kol-hud-main';
@@ -392,7 +431,20 @@ export class HudOverlay {
     this.fatigueFillEl = fatigue.fill;
 
     vitalsGrid.append(hp.cell, mana.cell, fatigue.cell);
-    mainCol.append(statsRow, goalRow, vitalsGrid);
+
+    // Compact 5-stage Chapter 1 progress strip (w1_l1..w1_l5)
+    const chProgress = document.createElement('div');
+    chProgress.id = 'hud-ch1-progress';
+    chProgress.className = 'kol-ch-progress';
+    this.chapterPips = CH1_STAGES.map((stageId) => {
+      const pip = document.createElement('span');
+      pip.className = 'kol-ch-pip';
+      pip.dataset.stage = stageId;
+      chProgress.append(pip);
+      return pip;
+    });
+
+    mainCol.append(statsRow, goalRow, vitalsGrid, chProgress);
     card.append(portraitBox, mainCol);
 
     // 2-Rune Spell Altar Bar

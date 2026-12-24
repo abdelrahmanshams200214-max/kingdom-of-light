@@ -10,7 +10,11 @@ import {
   UI_LABELS,
   WORLDS
 } from '../config/balance';
-import { ELEMENT_TEXTURE_KEY, PORTRAIT_TEXTURE_KEY } from '../renderer/ProceduralAssets';
+import {
+  ELEMENT_TEXTURE_KEY,
+  PORTRAIT_CRACK_TEXTURE_KEY,
+  PORTRAIT_TEXTURE_KEY
+} from '../renderer/ProceduralAssets';
 import {
   BoardModel,
   type GridPos,
@@ -32,10 +36,12 @@ import type {
   Match3OverlayMode,
   ObstacleType,
   PortraitKey,
-  SpecialType
+  SpecialType,
+  StoryChoiceOption
 } from '../types/gameTypes';
 import { HudOverlay, type GoalProgressItem } from '../ui/HudOverlay';
 import { SpellLogModal } from '../ui/SpellLogModal';
+import { StoryChoiceOverlay } from '../ui/StoryChoiceOverlay';
 import { StoryOverlay } from '../ui/StoryOverlay';
 import { REGISTRY_SERVICES_KEY, type GameRuntimeServices } from './BootScene';
 
@@ -109,6 +115,7 @@ export class Match3Scene extends Phaser.Scene {
 
   private hud!: HudOverlay;
   private storyOverlay!: StoryOverlay;
+  private storyChoiceOverlay!: StoryChoiceOverlay;
   private spellLogModal!: SpellLogModal;
   private unsubscribeI18n: (() => void) | null = null;
 
@@ -119,6 +126,13 @@ export class Match3Scene extends Phaser.Scene {
   private hintTween: Phaser.Tweens.Tween | null = null;
   private activeHint: HintSelection | null = null;
   private colorMatrixFx: Phaser.FX.ColorMatrix | null = null;
+
+  private butterflySprite: Phaser.GameObjects.Image | null = null;
+  private butterflyMode: 'none' | 'flutter_top' | 'perched_qbox' | 'frozen' = 'none';
+  private butterflyFrameTimerMs = 0;
+  private butterflyFrameIndex = 0;
+  private butterflyOrigin: { x: number; y: number } = { x: BOARD_CENTER_X, y: BOARD_TOP - 10 };
+  private shadowHaloGfx: Phaser.GameObjects.Graphics | null = null;
 
   private pieceViews = new Map<number, Phaser.GameObjects.Container>();
   private obstacleViews = new Map<string, Phaser.GameObjects.Image>();
@@ -178,6 +192,7 @@ export class Match3Scene extends Phaser.Scene {
     this.unsubscribeI18n = this.services.i18n.subscribe(() => {
       this.syncHud();
       this.storyOverlay.refreshLocalization();
+      this.storyChoiceOverlay.refreshLocalization();
       this.spellLogModal.refresh();
     });
 
@@ -198,7 +213,7 @@ export class Match3Scene extends Phaser.Scene {
       this.magicCircle.rotation += 0.08 * dt;
     }
 
-    // 2. Ambient petals / ash flakes
+    // 2. Ambient petals / ash flakes + Golden Butterfly animation (180ms wing flap)
     if (!reducedMotion && !this.petalsFrozen && this.overlayMode !== 'paused') {
       for (const m of this.ambientMotes) {
         m.sprite.y += m.speedY * dt;
@@ -207,6 +222,29 @@ export class Match3Scene extends Phaser.Scene {
           m.sprite.y = -10;
           m.baseX = Phaser.Math.Between(16, GAME_WIDTH - 16);
         }
+      }
+    }
+
+    if (
+      this.butterflySprite &&
+      this.butterflyMode !== 'none' &&
+      this.butterflyMode !== 'frozen' &&
+      !reducedMotion &&
+      this.overlayMode !== 'paused'
+    ) {
+      this.butterflyFrameTimerMs += dtMs;
+      if (this.butterflyFrameTimerMs >= 180) {
+        this.butterflyFrameTimerMs -= 180;
+        this.butterflyFrameIndex = this.butterflyFrameIndex === 0 ? 1 : 0;
+        this.butterflySprite.setTexture(
+          this.butterflyFrameIndex === 0 ? 'butterfly_gold_0' : 'butterfly_gold_1'
+        );
+      }
+      if (this.butterflyMode === 'flutter_top') {
+        this.butterflySprite.x = Math.round(BOARD_CENTER_X + Math.sin(this.elapsedSec * 0.9) * 112);
+        this.butterflySprite.y = Math.round(this.butterflyOrigin.y + Math.sin(this.elapsedSec * 3.1) * 5);
+      } else if (this.butterflyMode === 'perched_qbox') {
+        this.butterflySprite.y = Math.round(this.butterflyOrigin.y + Math.sin(this.elapsedSec * 2.6) * 1.5);
       }
     }
 
@@ -291,6 +329,7 @@ export class Match3Scene extends Phaser.Scene {
       this.overlayMode === 'none' &&
       this.boardPhase === 'IDLE' &&
       !this.storyOverlay.isOpen() &&
+      !this.storyChoiceOverlay.isOpen() &&
       !this.spellLogModal.isOpen()
     );
   }
@@ -482,6 +521,12 @@ export class Match3Scene extends Phaser.Scene {
       portraitIcons[k] = this.extractTextureDataUrl(PORTRAIT_TEXTURE_KEY[k]);
     });
 
+    const crackIcons: Record<1 | 2 | 3, string> = {
+      1: this.extractTextureDataUrl(PORTRAIT_CRACK_TEXTURE_KEY[1]),
+      2: this.extractTextureDataUrl(PORTRAIT_CRACK_TEXTURE_KEY[2]),
+      3: this.extractTextureDataUrl(PORTRAIT_CRACK_TEXTURE_KEY[3])
+    };
+
     this.hud = new HudOverlay(
       overlayRoot,
       this.services.i18n,
@@ -502,7 +547,8 @@ export class Match3Scene extends Phaser.Scene {
         onResetSave: () => this.handleResetSave()
       },
       runeIcons,
-      portraitIcons
+      portraitIcons,
+      crackIcons
     );
 
     const modalHost = this.hud.getModalHost();
@@ -511,6 +557,13 @@ export class Match3Scene extends Phaser.Scene {
       this.services.i18n,
       portraitIcons,
       () => this.services.saveData.settings.reducedMotion
+    );
+
+    this.storyChoiceOverlay = new StoryChoiceOverlay(
+      modalHost,
+      this.services.i18n,
+      portraitIcons,
+      crackIcons
     );
 
     this.spellLogModal = new SpellLogModal(
@@ -549,6 +602,7 @@ export class Match3Scene extends Phaser.Scene {
     this.overlayMode = 'none';
     this.hud.clearStatusModal();
     this.spellLogModal.close();
+    this.storyChoiceOverlay.close();
     this.storyOverlay.close(false);
     this.magicEngine.reset();
     this.juice.resetIdle();
@@ -585,6 +639,8 @@ export class Match3Scene extends Phaser.Scene {
 
     this.applyAtmosphereTheme();
     this.rebuildBoardSprites();
+    this.setupGoldenButterflyForLevel(level);
+    this.triggerFirstShadowGlimpse(level);
     this.syncHud();
 
     // Ensure appropriate ambient music mode
@@ -1256,15 +1312,47 @@ export class Match3Scene extends Phaser.Scene {
       this.services.audio.playBloodCrack();
       this.services.audio.setMusicMode('innocent_major', 0.65, 0.05);
       this.spawnBurstParticles(pos.x, pos.y, '#fbbf24', 8);
+
+      // Butterfly shudders, flutters briefly upward, then returns trembling onto ? box
+      if (this.butterflySprite && !reduced) {
+        const originX = this.butterflyOrigin.x;
+        const originY = this.butterflyOrigin.y;
+        this.tweens.add({
+          targets: this.butterflySprite,
+          x: originX + 12,
+          y: originY - 14,
+          duration: 180,
+          yoyo: true,
+          ease: 'Sine.easeOut'
+        });
+      }
     } else if (hit.hitNumber === 2) {
       this.questionBoxSprite?.setTexture('question_box_2');
+      this.services.audio.playFreezeChime();
       this.services.audio.playBloodCrack();
       this.petalsFrozen = true;
       this.spawnBurstParticles(pos.x, pos.y, '#27272a', 12);
+
+      // Butterfly freezes with petals and turns pale ash-gray
+      if (this.butterflySprite) {
+        this.butterflyMode = 'frozen';
+        this.butterflySprite.setTint(0x6b7280);
+        this.butterflySprite.setTexture('butterfly_gold_0');
+      }
     } else if (hit.broken) {
-      // Hit 3: Shatter! Needle scrape + 120ms white flash + 90ms Hit-stop + 300ms shake + Curse!
+      // Hit 3: Shatter! Butterfly crumbles into 8 drifting ash flakes + Needle scrape + Curse!
       this.questionBoxSprite?.destroy();
       this.questionBoxSprite = null;
+
+      if (this.butterflySprite) {
+        const bx = this.butterflySprite.x;
+        const by = this.butterflySprite.y;
+        this.butterflySprite.destroy();
+        this.butterflySprite = null;
+        this.butterflyMode = 'none';
+        this.spawnAshDriftParticles(bx, by, 8);
+      }
+
       this.services.audio.playCurseScrape();
       this.spawnBurstParticles(pos.x, pos.y, '#be123c', 12);
 
@@ -1305,12 +1393,19 @@ export class Match3Scene extends Phaser.Scene {
     // 2. Check Level Complete (all goals satisfied)
     if (this.areAllGoalsMet()) {
       saveData.consecutiveFailsByLevel[this.currentLevel.id] = 0;
+      // Anti-farm rule: award level.knowledgeReward strictly ONCE per levelId
       if (this.currentLevel.knowledgeReward && this.currentLevel.knowledgeReward > 0) {
-        story.applyNarrativeDelta({ knowledge: this.currentLevel.knowledgeReward });
+        story.awardLevelKnowledgeOnce(
+          this.currentLevel.id,
+          this.currentLevel.knowledgeReward,
+          saveData.rewardedLevelIds
+        );
       }
       const nextId = this.getNextW1LevelId();
       if (nextId && !saveData.unlockedLevelIds.includes(nextId)) {
         saveData.unlockedLevelIds.push(nextId);
+      } else if (this.currentLevel.id === 'w1_l5' && !saveData.unlockedLevelIds.includes('w1_choice')) {
+        saveData.unlockedLevelIds.push('w1_choice');
       }
       saveSystem.save(saveData);
       this.syncHud();
@@ -1404,10 +1499,169 @@ export class Match3Scene extends Phaser.Scene {
   }
 
   private advanceToNextLevel(): void {
+    this.services.audio.playUiClick();
+    if (this.currentLevel.id === 'w1_l5') {
+      this.openChapter1Choice();
+      return;
+    }
     const nextId = this.getNextW1LevelId();
     if (!nextId) return;
-    this.services.audio.playUiClick();
     this.startLevelState(this.resolveW1Level(nextId), true);
+  }
+
+  private openChapter1Choice(): void {
+    const choiceLevel = WORLDS[0].levels.find((l) => l.id === 'w1_choice');
+    const allOptions = choiceLevel?.choices ?? [];
+
+    this.hud.clearStatusModal();
+    this.spellLogModal.close();
+    this.storyOverlay.close(false);
+    this.clearHint();
+
+    this.appState = 'STORY_CHOICE';
+    this.overlayMode = 'story_choice';
+
+    const previousOptionId = this.services.saveData.chapterChoicesMade.w1_choice ?? null;
+
+    const callbacks = {
+      onSelectOption: (option: StoryChoiceOption) => {
+        this.services.audio.unlock();
+        this.services.audio.playUiClick();
+
+        this.services.story.applyChoiceOption(
+          option,
+          'w1_choice',
+          this.services.saveData.chapterChoicesMade,
+          allOptions
+        );
+
+        if (!this.services.saveData.unlockedLevelIds.includes('w1_choice')) {
+          this.services.saveData.unlockedLevelIds.push('w1_choice');
+        }
+        this.services.saveSystem.save(this.services.saveData);
+        this.syncHud();
+
+        this.overlayMode = 'chapter_complete';
+        const isSilent = this.services.story.isPermanentDeath();
+        const portraitKey = this.services.story.getPortraitKey({
+          curseTriggered: this.services.saveData.curseTriggered,
+          endingId: isSilent ? 'ending_death_silent' : null,
+          fatigue: this.services.vitals.getState().fatigue,
+          hp: this.services.vitals.getState().hp
+        });
+
+        this.storyChoiceOverlay.showChapterComplete(
+          {
+            portraitKey,
+            crackLevel: this.services.story.getPortraitCrackLevel(),
+            discoveredSpells: this.services.spellLog.getDiscoveredCount(),
+            totalSpells: this.services.spellLog.getTotalRulesCount(),
+            chosenOptionLabel: option.label
+          },
+          callbacks
+        );
+      },
+      onReturnTitle: () => {
+        this.services.audio.playUiClick();
+        this.scene.start('TitleScene');
+      },
+      onReplayChapter1: () => {
+        this.services.audio.playUiClick();
+        this.startLevelState(this.resolveW1Level('w1_l1'), true);
+      }
+    };
+
+    this.storyChoiceOverlay.openW1Choice(previousOptionId, callbacks);
+  }
+
+  private setupGoldenButterflyForLevel(level: LevelConfig): void {
+    if (this.butterflySprite) {
+      this.butterflySprite.destroy();
+      this.butterflySprite = null;
+    }
+    this.butterflyMode = 'none';
+    this.butterflyFrameTimerMs = 0;
+    this.butterflyFrameIndex = 0;
+
+    if (this.services.saveData.curseTriggered || this.services.story.isPermanentDeath()) {
+      return;
+    }
+
+    if (level.id === 'w1_l1' || level.id === 'w1_l2') {
+      this.butterflyOrigin = { x: BOARD_CENTER_X, y: BOARD_TOP - 10 };
+      this.butterflySprite = this.add
+        .image(this.butterflyOrigin.x, this.butterflyOrigin.y, 'butterfly_gold_0')
+        .setScale(2)
+        .setDepth(26);
+      this.butterflyMode = 'flutter_top';
+    } else if (level.id === 'w1_l3') {
+      const qCell = this.board.getQuestionBoxCell();
+      if (qCell) {
+        const qPos = this.cellToWorld(qCell.row, qCell.col);
+        this.butterflyOrigin = { x: qPos.x, y: qPos.y - 12 };
+        this.butterflySprite = this.add
+          .image(this.butterflyOrigin.x, this.butterflyOrigin.y, 'butterfly_gold_0')
+          .setScale(2)
+          .setDepth(26);
+        this.butterflyMode = 'perched_qbox';
+      }
+    }
+  }
+
+  private spawnAshDriftParticles(x: number, y: number, count = 8): void {
+    if (this.services.saveData.settings.reducedMotion) return;
+    for (let i = 0; i < count; i++) {
+      const flake = this.add
+        .image(x + Phaser.Math.Between(-10, 10), y + Phaser.Math.Between(-6, 6), 'ash_flake')
+        .setDepth(34)
+        .setScale(i % 2 === 0 ? 1.5 : 1)
+        .setAlpha(0.95);
+      this.tweens.add({
+        targets: flake,
+        x: flake.x + Phaser.Math.Between(-24, 24),
+        y: flake.y + Phaser.Math.Between(32, 68),
+        alpha: 0,
+        duration: 1100 + i * 90,
+        ease: 'Sine.easeInOut',
+        onComplete: () => flake.destroy()
+      });
+    }
+  }
+
+  private triggerFirstShadowGlimpse(level: LevelConfig): void {
+    if (this.shadowHaloGfx) {
+      this.shadowHaloGfx.destroy();
+      this.shadowHaloGfx = null;
+    }
+    if (level.id !== 'w1_l4' || this.services.saveData.settings.reducedMotion) return;
+
+    // Locate the first SHADOW_CRESCENT on board and emit a silent 1.2s violet pulse (no tutorial text!)
+    let targetPos: { x: number; y: number } | null = null;
+    for (let r = 0; r < this.board.rows && !targetPos; r++) {
+      for (let c = 0; c < this.board.cols && !targetPos; c++) {
+        if (this.board.grid[r][c].piece?.element === 'SHADOW_CRESCENT') {
+          targetPos = this.cellToWorld(r, c);
+        }
+      }
+    }
+    if (!targetPos) return;
+
+    const halo = this.add.graphics().setDepth(23);
+    halo.lineStyle(3, 0x8b5cf6, 0.9);
+    halo.strokeCircle(targetPos.x, targetPos.y, 17);
+    this.shadowHaloGfx = halo;
+
+    this.tweens.add({
+      targets: halo,
+      alpha: 0.15,
+      yoyo: true,
+      repeat: 1,
+      duration: 600,
+      onComplete: () => {
+        halo.destroy();
+        if (this.shadowHaloGfx === halo) this.shadowHaloGfx = null;
+      }
+    });
   }
 
   private showIdleHint(): void {
@@ -1519,7 +1773,8 @@ export class Match3Scene extends Phaser.Scene {
       return;
     }
     if (mode === 'paused' || mode === 'level_complete' || mode === 'stage_collapse' || mode === 'game_over_silent') {
-      this.hud.showStatusModal(mode, this.getNextW1LevelId() !== null);
+      const hasNextStage = this.getNextW1LevelId() !== null || this.currentLevel.id === 'w1_l5';
+      this.hud.showStatusModal(mode, hasNextStage);
     }
   }
 
@@ -1542,6 +1797,8 @@ export class Match3Scene extends Phaser.Scene {
       vitals: vitals.getState(),
       lowMana: vitals.isLowMana(),
       portraitKey,
+      portraitCrackLevel: story.getPortraitCrackLevel(),
+      unlockedLevelIds: saveData.unlockedLevelIds,
       altarSlots: this.magicEngine.getAltarSlots(),
       discoveredSpellsCount: spellLog.getDiscoveredCount(),
       totalSpellsCount: spellLog.getTotalRulesCount(),
@@ -1658,6 +1915,9 @@ export class Match3Scene extends Phaser.Scene {
         this.services.saveSystem.save(this.services.saveData);
         this.syncHud();
       },
+      onOpenW1Choice: () => {
+        this.openChapter1Choice();
+      },
       onResetSave: () => this.handleResetSave()
     });
   };
@@ -1719,7 +1979,17 @@ export class Match3Scene extends Phaser.Scene {
       this.unsubscribeI18n = null;
     }
 
+    if (this.butterflySprite) {
+      this.butterflySprite.destroy();
+      this.butterflySprite = null;
+    }
+    if (this.shadowHaloGfx) {
+      this.shadowHaloGfx.destroy();
+      this.shadowHaloGfx = null;
+    }
+
     this.storyOverlay?.close(false);
+    this.storyChoiceOverlay?.close();
     this.spellLogModal?.close();
     this.hud?.destroy();
   }

@@ -1,5 +1,17 @@
 import { createDefaultNarrative, NARRATIVE_DEFAULTS } from '../config/balance';
-import type { EndingId, NarrativeState, PortraitKey } from '../types/gameTypes';
+import type {
+  EndingId,
+  NarrativeState,
+  PortraitCrackLevel,
+  PortraitKey,
+  StoryChoiceOption
+} from '../types/gameTypes';
+
+export interface ChoiceApplyResult {
+  applied: boolean;
+  changedFromPrevious: boolean;
+  optionId: string;
+}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -162,5 +174,69 @@ export class StorySystem {
       return 'weary_cracked';
     }
     return 'naive_happy';
+  }
+
+  public awardLevelKnowledgeOnce(
+    levelId: string,
+    amount: number,
+    rewardedLevelIds: string[]
+  ): number {
+    if (amount <= 0 || rewardedLevelIds.includes(levelId)) {
+      return 0;
+    }
+    rewardedLevelIds.push(levelId);
+    this.applyNarrativeDelta({ knowledge: amount });
+    return amount;
+  }
+
+  public applyChoiceOption(
+    option: StoryChoiceOption,
+    choiceLevelId: string,
+    chapterChoicesMade: Record<string, string>,
+    allOptions?: StoryChoiceOption[]
+  ): ChoiceApplyResult {
+    const previousId = chapterChoicesMade[choiceLevelId];
+    if (previousId === option.id) {
+      return { applied: false, changedFromPrevious: false, optionId: option.id };
+    }
+
+    // If re-testing an alternate choice in Dev Lab, cleanly reverse the previous option's deltas first
+    if (previousId && allOptions) {
+      const prevOption = allOptions.find((o) => o.id === previousId);
+      if (prevOption) {
+        const reversed: Partial<
+          Pick<NarrativeState, 'soul' | 'sanity' | 'knowledge' | 'mercyChoices' | 'leaveChoices'>
+        > = {};
+        if (typeof prevOption.effect.soul === 'number') reversed.soul = -prevOption.effect.soul;
+        if (typeof prevOption.effect.sanity === 'number') reversed.sanity = -prevOption.effect.sanity;
+        if (typeof prevOption.effect.knowledge === 'number') reversed.knowledge = -prevOption.effect.knowledge;
+        if (typeof prevOption.effect.mercyChoices === 'number') {
+          reversed.mercyChoices = -prevOption.effect.mercyChoices;
+        }
+        if (typeof prevOption.effect.leaveChoices === 'number') {
+          reversed.leaveChoices = -prevOption.effect.leaveChoices;
+        }
+        this.applyNarrativeDelta(reversed);
+      }
+    }
+
+    this.applyNarrativeDelta(option.effect);
+    chapterChoicesMade[choiceLevelId] = option.id;
+
+    return {
+      applied: true,
+      changedFromPrevious: Boolean(previousId),
+      optionId: option.id
+    };
+  }
+
+  public getPortraitCrackLevel(
+    overrideState?: Pick<NarrativeState, 'soul' | 'deaths'>
+  ): PortraitCrackLevel {
+    const s = overrideState ?? this.state;
+    if (s.soul <= 20 || s.deaths >= 9) return 3;
+    if (s.soul <= 45 || s.deaths >= 6) return 2;
+    if (s.soul <= 70 || s.deaths >= 3) return 1;
+    return 0;
   }
 }

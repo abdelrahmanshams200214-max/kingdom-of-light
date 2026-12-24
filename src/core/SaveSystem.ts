@@ -95,6 +95,19 @@ function sanitizeSpellLog(raw: unknown, nowMs: number): Record<string, SpellLogE
   return clean;
 }
 
+function sanitizeChapterChoices(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {};
+  }
+  const clean: Record<string, string> = {};
+  for (const [choiceId, optionId] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof choiceId === 'string' && choiceId.length > 0 && typeof optionId === 'string' && optionId.length > 0) {
+      clean[choiceId] = optionId;
+    }
+  }
+  return clean;
+}
+
 function sanitizeConsecutiveFails(raw: unknown): Record<string, number> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return {};
@@ -138,6 +151,11 @@ export function sanitizeSaveData(raw: unknown, nowMs = Date.now()): GameSaveData
   const unlockedLevelIds =
     unlockedRaw.length > 0 ? Array.from(new Set(unlockedRaw)) : defaults.unlockedLevelIds;
 
+  const rewardedRaw = Array.isArray(obj.rewardedLevelIds)
+    ? obj.rewardedLevelIds.filter((x): x is string => typeof x === 'string' && x.length > 0)
+    : [];
+  const rewardedLevelIds = Array.from(new Set(rewardedRaw));
+
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
     language: asLanguage(obj.language, defaults.language),
@@ -147,6 +165,8 @@ export function sanitizeSaveData(raw: unknown, nowMs = Date.now()): GameSaveData
         ? obj.currentLevelId
         : defaults.currentLevelId,
     unlockedLevelIds,
+    rewardedLevelIds,
+    chapterChoicesMade: sanitizeChapterChoices(obj.chapterChoicesMade),
     consecutiveFailsByLevel: sanitizeConsecutiveFails(obj.consecutiveFailsByLevel),
     vitals: {
       hp: clamp(asFiniteNumber(rawVitals.hp, defaults.vitals.hp), 0, maxHp),

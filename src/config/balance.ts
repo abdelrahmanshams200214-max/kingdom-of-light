@@ -99,6 +99,8 @@ export function createDefaultSaveData(nowMs = Date.now()): GameSaveData {
     currentWorldId: firstWorld.worldId,
     currentLevelId: firstLevelId,
     unlockedLevelIds: [firstLevelId],
+    rewardedLevelIds: [],
+    chapterChoicesMade: {},
     consecutiveFailsByLevel: {},
     vitals: createDefaultVitals(nowMs),
     narrative: createDefaultNarrative(),

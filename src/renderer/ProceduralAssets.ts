@@ -21,6 +21,12 @@ export const PORTRAIT_TEXTURE_KEY: Record<PortraitKey, string> = {
   empty: 'portrait_empty'
 };
 
+export const PORTRAIT_CRACK_TEXTURE_KEY: Record<1 | 2 | 3, string> = {
+  1: 'portrait_crack_1',
+  2: 'portrait_crack_2',
+  3: 'portrait_crack_3'
+};
+
 export class ProceduralAssets {
   public static generateAll(scene: Phaser.Scene): void {
     this.generateRunes(scene);
@@ -28,6 +34,8 @@ export class ProceduralAssets {
     this.generateQuestionBoxes(scene);
     this.generateMagicCircle(scene);
     this.generatePrincessPortraits(scene);
+    this.generatePortraitCracks(scene);
+    this.generateGoldenButterfly(scene);
     this.generateParticles(scene);
   }
 
@@ -603,6 +611,108 @@ export class ProceduralAssets {
         }
       });
     }
+  }
+
+  private static generatePortraitCracks(scene: Phaser.Scene): void {
+    // 64x64 transparent pixel-art fracture overlays (drawn on 2x2 pixel blocks)
+    for (const level of [1, 2, 3] as const) {
+      this.makeTexture(scene, PORTRAIT_CRACK_TEXTURE_KEY[level], 64, 64, (g) => {
+        const px = (gx: number, gy: number, w: number, h: number, color: number, alpha = 1) => {
+          g.fillStyle(color, alpha);
+          g.fillRect(gx * 2, gy * 2, w * 2, h * 2);
+        };
+
+        // Level 1+: hairline crimson-obsidian crack in upper-right frame corner
+        px(27, 1, 1, 4, 0x09090b, 0.9);
+        px(26, 4, 1, 3, 0x9f1239, 0.9);
+        px(24, 7, 2, 1, 0xbe123c, 0.85);
+        px(23, 8, 1, 2, 0xf43f5e, 0.75);
+
+        if (level >= 2) {
+          // Intersecting crack across lower-left and mid-right edge
+          px(25, 6, 4, 1, 0x09090b, 0.88);
+          px(21, 9, 2, 1, 0x9f1239, 0.85);
+          px(2, 23, 4, 1, 0x09090b, 0.9);
+          px(5, 24, 2, 2, 0xbe123c, 0.88);
+          px(7, 26, 1, 4, 0x09090b, 0.85);
+          px(4, 21, 1, 2, 0xf43f5e, 0.75);
+        }
+
+        if (level >= 3) {
+          // Heavy spiderweb fracture across frame corners & border
+          px(3, 2, 1, 5, 0x09090b, 0.92);
+          px(4, 6, 3, 1, 0xbe123c, 0.9);
+          px(6, 7, 2, 2, 0x09090b, 0.88);
+          px(8, 9, 2, 1, 0xf43f5e, 0.8);
+
+          px(26, 22, 4, 1, 0x09090b, 0.92);
+          px(24, 23, 2, 2, 0x9f1239, 0.9);
+          px(22, 25, 2, 1, 0xbe123c, 0.85);
+          px(23, 26, 1, 4, 0x09090b, 0.9);
+
+          // Darkened crimson vignette rim
+          g.lineStyle(2, 0x9f1239, 0.65);
+          g.strokeRect(1, 1, 62, 62);
+        }
+      });
+    }
+  }
+
+  private static generateGoldenButterfly(scene: Phaser.Scene): void {
+    // Frame 0: wings wide open (12x12 crisp pixel art)
+    this.makeTexture(scene, 'butterfly_gold_0', 12, 12, (g) => {
+      // Dark outline for wings
+      g.fillStyle(0x78350f, 1);
+      g.fillRect(0, 2, 5, 5);
+      g.fillRect(7, 2, 5, 5);
+      g.fillRect(1, 7, 4, 4);
+      g.fillRect(7, 7, 4, 4);
+
+      // Bright amber-gold upper wings
+      g.fillStyle(0xf59e0b, 1);
+      g.fillRect(1, 3, 4, 3);
+      g.fillRect(7, 3, 4, 3);
+      g.fillStyle(0xfef08a, 1);
+      g.fillRect(2, 3, 2, 2);
+      g.fillRect(8, 3, 2, 2);
+
+      // Lower wings
+      g.fillStyle(0xfbbf24, 1);
+      g.fillRect(2, 7, 3, 3);
+      g.fillRect(7, 7, 3, 3);
+
+      // Body & antennae
+      g.fillStyle(0x292524, 1);
+      g.fillRect(5, 3, 2, 7);
+      g.fillRect(4, 1, 1, 2);
+      g.fillRect(7, 1, 1, 2);
+    });
+
+    // Frame 1: wings angled upward mid-flap (12x12 crisp pixel art)
+    this.makeTexture(scene, 'butterfly_gold_1', 12, 12, (g) => {
+      g.fillStyle(0x78350f, 1);
+      g.fillRect(2, 1, 3, 6);
+      g.fillRect(7, 1, 3, 6);
+      g.fillRect(3, 7, 2, 3);
+      g.fillRect(7, 7, 2, 3);
+
+      g.fillStyle(0xfbbf24, 1);
+      g.fillRect(3, 2, 2, 4);
+      g.fillRect(7, 2, 2, 4);
+      g.fillStyle(0xfef08a, 1);
+      g.fillRect(3, 2, 1, 2);
+      g.fillRect(8, 2, 1, 2);
+
+      g.fillStyle(0xf59e0b, 1);
+      g.fillRect(3, 7, 2, 2);
+      g.fillRect(7, 7, 2, 2);
+
+      // Body & antennae
+      g.fillStyle(0x292524, 1);
+      g.fillRect(5, 3, 2, 7);
+      g.fillRect(4, 1, 1, 2);
+      g.fillRect(7, 1, 1, 2);
+    });
   }
 
   private static generateParticles(scene: Phaser.Scene): void {

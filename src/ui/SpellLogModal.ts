@@ -12,6 +12,7 @@ export interface SettingsModalCallbacks {
   onJumpLevel: (levelId: string) => void;
   onSimulate24h: () => void;
   onToggleBloodDebug: () => void;
+  onOpenW1Choice: () => void;
   onResetSave: () => void;
 }
 
@@ -44,6 +45,7 @@ export class SpellLogModal {
   private onCloseSpellLog: (() => void) | null = null;
   private resetConfirmPending = false;
   private resetConfirmTimer: ReturnType<typeof setTimeout> | null = null;
+  private devCountersOpen = false;
 
   constructor(
     host: HTMLElement,
@@ -413,7 +415,77 @@ export class SpellLogModal {
     });
 
     labBlock.append(labTitle, sim24Btn, bloodBtn, resetBtn);
-    body.append(prefsGroup, jumpBlock, labBlock);
+
+    // Section 4: Collapsible Hidden Narrative Counters (Dev Tester Only)
+    const devDetails = document.createElement('details');
+    devDetails.id = 'dev-narrative-details';
+    devDetails.className = 'kol-dev-details';
+    devDetails.open = this.devCountersOpen;
+    devDetails.addEventListener('toggle', () => {
+      this.devCountersOpen = devDetails.open;
+    });
+
+    const devSummary = document.createElement('summary');
+    devSummary.id = 'btn-toggle-dev-counters';
+    devSummary.textContent = this.i18n.t({
+      ar: 'مختبر العدادات المخفية (Dev) ▾',
+      en: 'Hidden Narrative Counters (Dev) ▾'
+    });
+
+    const n = saveData.narrative;
+    const crackLevel =
+      n.soul <= 20 || n.deaths >= 9
+        ? 3
+        : n.soul <= 45 || n.deaths >= 6
+          ? 2
+          : n.soul <= 70 || n.deaths >= 3
+            ? 1
+            : 0;
+
+    const devGrid = document.createElement('div');
+    devGrid.className = 'kol-dev-grid kol-tabular';
+    const kvPairs: Array<[string, string | number]> = [
+      ['soul', n.soul],
+      ['sanity', n.sanity],
+      ['knowledge', n.knowledge],
+      ['deaths', n.deaths],
+      ['forbidden', n.forbiddenMerges],
+      ['mercy', n.mercyChoices],
+      ['leave', n.leaveChoices],
+      ['motherEcho', n.motherEchoUsed ? '✓' : '—'],
+      ['crackLvl', crackLevel],
+      ['w1_choice', saveData.chapterChoicesMade.w1_choice ?? '—']
+    ];
+    for (const [k, val] of kvPairs) {
+      const cell = document.createElement('div');
+      cell.className = 'kol-dev-kv';
+      cell.dataset.devKey = k;
+      const kSpan = document.createElement('span');
+      kSpan.textContent = k;
+      const vSpan = document.createElement('strong');
+      vSpan.textContent = String(val);
+      cell.append(kSpan, vSpan);
+      devGrid.append(cell);
+    }
+
+    const openChoiceBtn = makeToggleBtn(
+      'btn-open-w1-choice',
+      this.i18n.t({
+        ar: 'فتح قرار الفصل الأول (w1_choice)',
+        en: 'Open Chapter 1 Choice (w1_choice)'
+      }),
+      false,
+      () => {
+        this.close();
+        cb.onOpenW1Choice();
+      }
+    );
+    openChoiceBtn.style.width = '100%';
+    openChoiceBtn.style.marginTop = '8px';
+
+    devDetails.append(devSummary, devGrid, openChoiceBtn);
+
+    body.append(prefsGroup, jumpBlock, labBlock, devDetails);
     card.append(header, body);
     backdrop.append(card);
     this.host.append(backdrop);

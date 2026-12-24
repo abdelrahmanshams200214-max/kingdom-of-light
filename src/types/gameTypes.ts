@@ -33,9 +33,13 @@ export type Match3OverlayMode =
   | 'spell_log'
   | 'settings'
   | 'story'
+  | 'story_choice'
+  | 'chapter_complete'
   | 'level_complete'
   | 'stage_collapse'
   | 'game_over_silent';
+
+export type PortraitCrackLevel = 0 | 1 | 2 | 3;
 
 export type ElementType =
   | 'SUN_CIRCLE'
@@ -143,6 +147,8 @@ export interface GameSaveData {
   currentWorldId: number;
   currentLevelId: string;
   unlockedLevelIds: string[];
+  rewardedLevelIds: string[];
+  chapterChoicesMade: Record<string, string>;
   consecutiveFailsByLevel: Record<string, number>;
   vitals: PrincessVitalsState;
   narrative: NarrativeState;
