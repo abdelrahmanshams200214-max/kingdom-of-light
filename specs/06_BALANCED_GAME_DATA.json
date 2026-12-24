@@ -1,0 +1,2843 @@
+{
+  "schemaVersion": "2.3.0",
+  "gameTitle": {
+    "ar": "مملكة النور",
+    "en": "Kingdom of Light"
+  },
+  "localization": {
+    "defaultLanguage": "ar",
+    "supportedLanguages": [
+      "ar",
+      "en"
+    ],
+    "arabicRegister": "modern_standard_arabic"
+  },
+  "meta": {
+    "engine": "Phaser 3 + TypeScript + Matter.js",
+    "resolution": {
+      "width": 360,
+      "height": 640
+    },
+    "defaultBoard": {
+      "rows": 8,
+      "cols": 8
+    },
+    "style": "medieval_runic_pixel_art",
+    "buildStrategy": "rough_prototype_first_before_publish_decision",
+    "countingRuleBaseShapes": 3,
+    "retentionConfig": {
+      "hintIdleMs": 5000,
+      "betrayingHintSanityThreshold": 30,
+      "softMercyThresholds": [
+        {
+          "minFails": 0,
+          "mercyFactor": 0
+        },
+        {
+          "minFails": 2,
+          "mercyFactor": 0.15
+        },
+        {
+          "minFails": 3,
+          "mercyFactor": 0.28
+        }
+      ],
+      "pitchEscalationCents": 100,
+      "maxPitchDetuneCents": 800
+    }
+  },
+  "elements": [
+    {
+      "id": "SUN_CIRCLE",
+      "name": {
+        "ar": "دائرة الشمس",
+        "en": "Sun Circle"
+      },
+      "shape": "circle",
+      "colorHex": "#F59E0B",
+      "polarity": 1,
+      "nature": {
+        "ar": "استقرار ونور نقي (آمن)",
+        "en": "Pure stabilizing light (safe)"
+      },
+      "unlockLevelId": "w1_l1"
+    },
+    {
+      "id": "LEAF_DIAMOND",
+      "name": {
+        "ar": "معين الحياة",
+        "en": "Leaf Diamond"
+      },
+      "shape": "diamond",
+      "colorHex": "#10B981",
+      "polarity": 1,
+      "nature": {
+        "ar": "مطهّر ومحفّز يرمّم العقل",
+        "en": "Purifying catalyst that restores sanity"
+      },
+      "unlockLevelId": "w1_l1"
+    },
+    {
+      "id": "FROST_HEX",
+      "name": {
+        "ar": "سداسي الجليد",
+        "en": "Frost Hexagon"
+      },
+      "shape": "hexagon",
+      "colorHex": "#38BDF8",
+      "polarity": 0,
+      "nature": {
+        "ar": "ساكن وكابح يُبطل النار واللعنة",
+        "en": "Still dampener that quells flame and curse"
+      },
+      "unlockLevelId": "w1_l1"
+    },
+    {
+      "id": "FLAME_TRIANGLE",
+      "name": {
+        "ar": "مثلث النار",
+        "en": "Flame Triangle"
+      },
+      "shape": "triangle",
+      "colorHex": "#F97316",
+      "polarity": 0,
+      "nature": {
+        "ar": "مضاعِف وتدميري (متقلب عند الإفراط)",
+        "en": "Volatile amplifier (overheats on excess)"
+      },
+      "unlockLevelId": "w1_l1"
+    },
+    {
+      "id": "SHADOW_CRESCENT",
+      "name": {
+        "ar": "هلال الظل",
+        "en": "Shadow Crescent"
+      },
+      "shape": "crescent",
+      "colorHex": "#8B5CF6",
+      "polarity": -1,
+      "nature": {
+        "ar": "يكشف المعرفة لكنه يستنزف السكور",
+        "en": "Reveals knowledge at the cost of score"
+      },
+      "unlockLevelId": "w1_l4"
+    },
+    {
+      "id": "BLOOD_SIGIL",
+      "name": {
+        "ar": "الختم المحرّم",
+        "en": "Crimson Sigil"
+      },
+      "shape": "sigil",
+      "colorHex": "#BE123C",
+      "polarity": -2,
+      "nature": {
+        "ar": "طاقة تدميرية عظمى تؤذي الجسد والروح والعقل",
+        "en": "Forbidden ruinous force draining HP, soul, and sanity"
+      },
+      "unlockLevelId": "w2_l1"
+    }
+  ],
+  "overheatConfig": {
+    "element": "FLAME_TRIANGLE",
+    "consecutiveMovesThreshold": 3,
+    "hpDelta": -5,
+    "soulDelta": -4,
+    "fatigueSpike": 6
+  },
+  "uiLabels": {
+    "start": {
+      "ar": "ابدأ اللعب",
+      "en": "Start Game"
+    },
+    "continue": {
+      "ar": "متابعة",
+      "en": "Continue"
+    },
+    "skip": {
+      "ar": "تخطي",
+      "en": "Skip"
+    },
+    "retry": {
+      "ar": "إعادة المحاولة",
+      "en": "Retry"
+    },
+    "next": {
+      "ar": "التالي",
+      "en": "Next"
+    },
+    "close": {
+      "ar": "إغلاق",
+      "en": "Close"
+    },
+    "langToggle": {
+      "ar": "EN",
+      "en": "عربي"
+    },
+    "movesInnocent": {
+      "ar": "خطوات اللعب",
+      "en": "Play Moves"
+    },
+    "movesCursed": {
+      "ar": "أنفاس متبقية",
+      "en": "Breaths Left"
+    },
+    "scoreInnocent": {
+      "ar": "بهجة الحديقة",
+      "en": "Garden Joy"
+    },
+    "scoreCursed": {
+      "ar": "ضغط الختم",
+      "en": "Seal Pressure"
+    },
+    "hpLabel": {
+      "ar": "التحمل",
+      "en": "HP"
+    },
+    "manaLabel": {
+      "ar": "المانا",
+      "en": "Mana"
+    },
+    "fatigueLabel": {
+      "ar": "الإرهاق",
+      "en": "Fatigue"
+    },
+    "lowManaWarning": {
+      "ar": "تعويذات ضعيفة",
+      "en": "Weakened Spells"
+    },
+    "elixirBtn": {
+      "ar": "إكسير",
+      "en": "Elixir"
+    },
+    "spellLogBtn": {
+      "ar": "سجل التعويذات",
+      "en": "Spell Log"
+    },
+    "spellLogEmpty": {
+      "ar": "لم يُسجَّل أي دمج بعد. جرّبي مطابقة شكلين معاً لاكتشاف أثرهما.",
+      "en": "No merges recorded yet. Try matching shapes together to discover their effects."
+    },
+    "spellLogNewEntry": {
+      "ar": "سُجِّلت تجربة جديدة في سجل التعويذات",
+      "en": "A new experiment was recorded in the Spell Log"
+    },
+    "collapseTitle": {
+      "ar": "انهارت الأميرة من الإنهاك",
+      "en": "The Princess Collapsed"
+    },
+    "collapseBody": {
+      "ar": "فقدت قدرتها على التحمل لهذه الجولة، لكنها لم ترحل بعد. يمكنك استخدام إكسير أو المحاولة مجدداً.",
+      "en": "Her endurance gave out for this stage, though she still clings on. You may use an elixir or try again."
+    }
+  },
+  "vitalDefaults": {
+    "hp": 100,
+    "maxHp": 100,
+    "hpOnRetryAfterCollapse": 40,
+    "mana": 100,
+    "maxMana": 100,
+    "fatigue": 0,
+    "maxFatigue": 100,
+    "fatiguePerMove": 0.85,
+    "fatigueSpikeForbiddenSpell": 10,
+    "fatigueSpikeLowManaMove": 8,
+    "fatigueSpikeOnLoss": 12,
+    "lowManaThreshold": 25,
+    "lowManaSpellPowerMultiplier": 0.5,
+    "manaRegenPerHourOffline": 6,
+    "hpRegenPerHourOffline": 1.5,
+    "fatigueDecayPerHourOffline": 2.5,
+    "nextDayExhaustionFatigueThreshold": 25,
+    "elixirsStart": 3,
+    "elixirRestoreHp": 30,
+    "elixirRestoreMana": 40,
+    "elixirFatigueRelief": 25
+  },
+  "narrativeDefaults": {
+    "soul": 100,
+    "sanity": 100,
+    "knowledge": 0,
+    "deaths": 0,
+    "forbiddenMerges": 0,
+    "mercyChoices": 0,
+    "leaveChoices": 0,
+    "motherEchoUsed": false,
+    "motherEchoRestoreSoul": 18,
+    "motherEchoRestoreHp": 40,
+    "grimoireInsightThreshold": 10,
+    "grimoireInsightReward": {
+      "knowledge": 15,
+      "sanity": 5
+    },
+    "deathPenalty": {
+      "soul": -10,
+      "sanity": -8
+    }
+  },
+  "spellLogConfig": {
+    "recordAllAttempts": true,
+    "showZeroTutorials": true,
+    "showAttemptCounter": true
+  },
+  "spellRuleEffects": {
+    "rule_dawn_harmony": {
+      "category": "amplify",
+      "boardEffect": "clear_cross",
+      "scoreDelta": 450,
+      "scoreMultiplierBonus": 0,
+      "extraMoves": 0,
+      "manaDelta": 20,
+      "hpDelta": 4,
+      "freezeShapesCount": 0,
+      "fatigueSpike": 0,
+      "soulDelta": 0,
+      "sanityDelta": 4,
+      "knowledgeDelta": 0,
+      "forbiddenMergesDelta": 0,
+      "stacksWithBasePair": false
+    },
+    "rule_pure_circle": {
+      "category": "amplify",
+      "boardEffect": "clear_most_common",
+      "scoreDelta": 500,
+      "scoreMultiplierBonus": 0,
+      "extraMoves": 0,
+      "manaDelta": 25,
+      "hpDelta": 5,
+      "freezeShapesCount": 0,
+      "fatigueSpike": 0,
+      "soulDelta": 3,
+      "sanityDelta": 3,
+      "knowledgeDelta": 0,
+      "forbiddenMergesDelta": 0,
+      "stacksWithBasePair": false
+    },
+    "rule_frost_time": {
+      "category": "freeze",
+      "boardEffect": "extra_move_and_freeze",
+      "scoreDelta": 250,
+      "scoreMultiplierBonus": 0,
+      "extraMoves": 1,
+      "manaDelta": 8,
+      "hpDelta": 0,
+      "freezeShapesCount": 1,
+      "fatigueSpike": 0,
+      "soulDelta": 0,
+      "sanityDelta": 0,
+      "knowledgeDelta": 0,
+      "forbiddenMergesDelta": 0,
+      "stacksWithBasePair": false
+    },
+    "rule_echo_of_dawn": {
+      "category": "sequence_bonus",
+      "boardEffect": "echo_score_bonus",
+      "scoreDelta": 0,
+      "scoreMultiplierBonus": 0.25,
+      "extraMoves": 0,
+      "manaDelta": 6,
+      "hpDelta": 2,
+      "freezeShapesCount": 0,
+      "fatigueSpike": 0,
+      "soulDelta": 0,
+      "sanityDelta": 0,
+      "knowledgeDelta": 0,
+      "forbiddenMergesDelta": 0,
+      "stacksWithBasePair": true
+    },
+    "rule_fire_ice_cancel": {
+      "category": "cancel",
+      "boardEffect": "cancel_spell",
+      "scoreDelta": 0,
+      "scoreMultiplierBonus": 0,
+      "extraMoves": 0,
+      "manaDelta": -6,
+      "hpDelta": 0,
+      "freezeShapesCount": 0,
+      "fatigueSpike": 0,
+      "soulDelta": 0,
+      "sanityDelta": 0,
+      "knowledgeDelta": 0,
+      "forbiddenMergesDelta": 0,
+      "stacksWithBasePair": false
+    },
+    "rule_eclipse_cancel": {
+      "category": "cancel",
+      "boardEffect": "cancel_spell",
+      "scoreDelta": 0,
+      "scoreMultiplierBonus": 0,
+      "extraMoves": 0,
+      "manaDelta": -8,
+      "hpDelta": 0,
+      "freezeShapesCount": 0,
+      "fatigueSpike": 0,
+      "soulDelta": 0,
+      "sanityDelta": 0,
+      "knowledgeDelta": 2,
+      "forbiddenMergesDelta": 0,
+      "stacksWithBasePair": false
+    },
+    "rule_leaf_purify": {
+      "category": "purify",
+      "boardEffect": "purify_blood_tile",
+      "scoreDelta": 120,
+      "scoreMultiplierBonus": 0,
+      "extraMoves": 0,
+      "manaDelta": 10,
+      "hpDelta": 2,
+      "freezeShapesCount": 0,
+      "fatigueSpike": 0,
+      "soulDelta": 0,
+      "sanityDelta": 2,
+      "knowledgeDelta": 0,
+      "forbiddenMergesDelta": 0,
+      "stacksWithBasePair": false
+    },
+    "rule_curse_freeze": {
+      "category": "freeze",
+      "boardEffect": "freeze_tiles",
+      "scoreDelta": 0,
+      "scoreMultiplierBonus": 0,
+      "extraMoves": 0,
+      "manaDelta": -4,
+      "hpDelta": 0,
+      "freezeShapesCount": 2,
+      "fatigueSpike": 0,
+      "soulDelta": 0,
+      "sanityDelta": 0,
+      "knowledgeDelta": 0,
+      "forbiddenMergesDelta": 0,
+      "stacksWithBasePair": false
+    },
+    "rule_shadow_tax": {
+      "category": "drain",
+      "boardEffect": "shadow_insight",
+      "scoreDelta": -100,
+      "scoreMultiplierBonus": 0,
+      "extraMoves": 0,
+      "manaDelta": -6,
+      "hpDelta": 0,
+      "freezeShapesCount": 0,
+      "fatigueSpike": 0,
+      "soulDelta": 0,
+      "sanityDelta": 0,
+      "knowledgeDelta": 2,
+      "forbiddenMergesDelta": 0,
+      "stacksWithBasePair": false
+    },
+    "rule_ash_drain": {
+      "category": "drain",
+      "boardEffect": "unlock_one",
+      "scoreDelta": -200,
+      "scoreMultiplierBonus": 0,
+      "extraMoves": 0,
+      "manaDelta": -10,
+      "hpDelta": -4,
+      "freezeShapesCount": 0,
+      "fatigueSpike": 4,
+      "soulDelta": 0,
+      "sanityDelta": -2,
+      "knowledgeDelta": 3,
+      "forbiddenMergesDelta": 0,
+      "stacksWithBasePair": false
+    },
+    "rule_forgotten_frost": {
+      "category": "freeze",
+      "boardEffect": "clear_row_and_freeze",
+      "scoreDelta": -150,
+      "scoreMultiplierBonus": 0,
+      "extraMoves": 0,
+      "manaDelta": -8,
+      "hpDelta": 0,
+      "freezeShapesCount": 2,
+      "fatigueSpike": 0,
+      "soulDelta": 0,
+      "sanityDelta": 0,
+      "knowledgeDelta": 2,
+      "forbiddenMergesDelta": 0,
+      "stacksWithBasePair": false
+    },
+    "rule_forest_burn": {
+      "category": "amplify",
+      "boardEffect": "clear_3x3",
+      "scoreDelta": 650,
+      "scoreMultiplierBonus": 0,
+      "extraMoves": 0,
+      "manaDelta": 12,
+      "hpDelta": -5,
+      "freezeShapesCount": 0,
+      "fatigueSpike": 4,
+      "soulDelta": 0,
+      "sanityDelta": -3,
+      "knowledgeDelta": 2,
+      "forbiddenMergesDelta": 0,
+      "stacksWithBasePair": false
+    },
+    "rule_blood_basic": {
+      "category": "crimson",
+      "boardEffect": "clear_3x3_double_obstacle",
+      "scoreDelta": 600,
+      "scoreMultiplierBonus": 0,
+      "extraMoves": 0,
+      "manaDelta": -10,
+      "hpDelta": -10,
+      "freezeShapesCount": 0,
+      "fatigueSpike": 10,
+      "soulDelta": -6,
+      "sanityDelta": -4,
+      "knowledgeDelta": 0,
+      "forbiddenMergesDelta": 1,
+      "stacksWithBasePair": false
+    },
+    "rule_crimson_storm": {
+      "category": "crimson",
+      "boardEffect": "clear_5x5",
+      "scoreDelta": 1200,
+      "scoreMultiplierBonus": 0,
+      "extraMoves": 0,
+      "manaDelta": -14,
+      "hpDelta": -16,
+      "freezeShapesCount": 0,
+      "fatigueSpike": 12,
+      "soulDelta": -10,
+      "sanityDelta": -7,
+      "knowledgeDelta": 0,
+      "forbiddenMergesDelta": 2,
+      "stacksWithBasePair": false
+    },
+    "rule_memory_rift": {
+      "category": "crimson",
+      "boardEffect": "unlock_all",
+      "scoreDelta": -250,
+      "scoreMultiplierBonus": 0,
+      "extraMoves": 0,
+      "manaDelta": -12,
+      "hpDelta": -12,
+      "freezeShapesCount": 0,
+      "fatigueSpike": 10,
+      "soulDelta": -8,
+      "sanityDelta": 0,
+      "knowledgeDelta": 6,
+      "forbiddenMergesDelta": 1,
+      "stacksWithBasePair": false
+    },
+    "rule_false_light": {
+      "category": "crimson",
+      "boardEffect": "clear_5x5",
+      "scoreDelta": 1500,
+      "scoreMultiplierBonus": 0,
+      "extraMoves": 0,
+      "manaDelta": -16,
+      "hpDelta": -14,
+      "freezeShapesCount": 0,
+      "fatigueSpike": 12,
+      "soulDelta": -10,
+      "sanityDelta": -9,
+      "knowledgeDelta": 0,
+      "forbiddenMergesDelta": 2,
+      "stacksWithBasePair": false
+    }
+  },
+  "grimoireRules": [
+    {
+      "ruleId": "rule_dawn_harmony",
+      "chapter": {
+        "ar": "باب التناغم والنور",
+        "en": "Chapter of Harmony & Light"
+      },
+      "title": {
+        "ar": "إشراقة الفجر",
+        "en": "Dawn Radiance"
+      },
+      "formula": [
+        "SUN_CIRCLE",
+        "LEAF_DIAMOND"
+      ],
+      "princessNote": {
+        "ar": "حين تلتقي الشمس بورقة الحياة تتنفس الدائرة دفئاً حقيقياً... لأول مرة أشعر أن رأسي يهدأ.",
+        "en": "When sun meets leaf, the circle breathes real warmth... for the first time my mind quiets."
+      }
+    },
+    {
+      "ruleId": "rule_pure_circle",
+      "chapter": {
+        "ar": "باب التناغم والنور",
+        "en": "Chapter of Harmony & Light"
+      },
+      "title": {
+        "ar": "الدائرة الشمسية الكبرى",
+        "en": "Greater Solar Circle"
+      },
+      "formula": [
+        "SUN_CIRCLE_5"
+      ],
+      "princessNote": {
+        "ar": "خمس شموس على خط واحد أضاءت النقش القديم كله دون أن تؤذيني. كان السحر نقياً قبل أن يسرقوه.",
+        "en": "Five suns in a line lit the ancient carving without hurting me. Magic was pure before they stole it."
+      }
+    },
+    {
+      "ruleId": "rule_frost_time",
+      "chapter": {
+        "ar": "باب التناغم والنور",
+        "en": "Chapter of Harmony & Light"
+      },
+      "title": {
+        "ar": "تجميد اللحظة",
+        "en": "Frozen Moment"
+      },
+      "formula": [
+        "FROST_HEX_4"
+      ],
+      "princessNote": {
+        "ar": "الصقيع المتصل يبطئ نبض الختم ويمنحني نفساً إضافياً قبل أن يضيق الوقت.",
+        "en": "Chained frost slows the seal's pulse and grants me one more breath before time closes in."
+      }
+    },
+    {
+      "ruleId": "rule_echo_of_dawn",
+      "chapter": {
+        "ar": "باب التناغم والنور",
+        "en": "Chapter of Harmony & Light"
+      },
+      "title": {
+        "ar": "صدى الفجر المتتابع",
+        "en": "Echo of Dawn"
+      },
+      "formula": [
+        "SEQ_LEAF_THEN_SUN"
+      ],
+      "princessNote": {
+        "ar": "الحياة أولاً ثم النور بعدها مباشرة... الترتيب وحده ضاعف توهج الأحجار وزاد طاقتي!",
+        "en": "Life first, then light right after... order alone doubled the stones' glow and fed my mana."
+      }
+    },
+    {
+      "ruleId": "rule_fire_ice_cancel",
+      "chapter": {
+        "ar": "باب الإبطال والتطهير",
+        "en": "Chapter of Nullification & Purifying"
+      },
+      "title": {
+        "ar": "إخماد الضدين",
+        "en": "Quenched Opposites"
+      },
+      "formula": [
+        "FLAME_TRIANGLE",
+        "FROST_HEX"
+      ],
+      "princessNote": {
+        "ar": "حين جمعتُ النار بالجليد مات السحر بين يديّ بدخان رمادي بارد. بعض القوى ترفض اللقاء.",
+        "en": "When fire met frost, the spell died in my hands in cold gray smoke. Some forces refuse to meet."
+      }
+    },
+    {
+      "ruleId": "rule_eclipse_cancel",
+      "chapter": {
+        "ar": "باب الإبطال والتطهير",
+        "en": "Chapter of Nullification & Purifying"
+      },
+      "title": {
+        "ar": "الكسوف الصامت",
+        "en": "Silent Eclipse"
+      },
+      "formula": [
+        "SUN_CIRCLE",
+        "SHADOW_CRESCENT"
+      ],
+      "princessNote": {
+        "ar": "ابتلع الهلال ضوء الشمس بلا صوت... انطفأت التعويذة، لكني لمحتُ ظلاً يشبه تاج أبي.",
+        "en": "The crescent swallowed the sun without a sound... the spell faded, yet I glimpsed a shadow shaped like Father's crown."
+      }
+    },
+    {
+      "ruleId": "rule_leaf_purify",
+      "chapter": {
+        "ar": "باب الإبطال والتطهير",
+        "en": "Chapter of Nullification & Purifying"
+      },
+      "title": {
+        "ar": "تطهير الغابة",
+        "en": "Forest Cleansing"
+      },
+      "formula": [
+        "BLOOD_SIGIL",
+        "LEAF_DIAMOND"
+      ],
+      "princessNote": {
+        "ar": "ورقة الغابة امتصت النقش القرمزي وأزالته دون أن تحترق روحي! هكذا كان الحراس يشفون الأرض.",
+        "en": "The forest leaf absorbed the crimson sigil without burning my soul! That must be how the wardens healed the land."
+      }
+    },
+    {
+      "ruleId": "rule_curse_freeze",
+      "chapter": {
+        "ar": "باب الإبطال والتطهير",
+        "en": "Chapter of Nullification & Purifying"
+      },
+      "title": {
+        "ar": "تجميد اللعنة",
+        "en": "Sealed Curse in Frost"
+      },
+      "formula": [
+        "FROST_HEX",
+        "BLOOD_SIGIL"
+      ],
+      "princessNote": {
+        "ar": "حبستُ النقش المحرّم داخل الجليد؛ نجوتُ من ألمه، لكن الصقيع زحف على البلاط المجاور.",
+        "en": "I locked the forbidden sigil inside ice; I escaped its pain, though frost crept onto nearby tiles."
+      }
+    },
+    {
+      "ruleId": "rule_shadow_tax",
+      "chapter": {
+        "ar": "باب الاستنزاف والظل",
+        "en": "Chapter of Drain & Shadow"
+      },
+      "title": {
+        "ar": "ضريبة الظل",
+        "en": "Shadow Toll"
+      },
+      "formula": [
+        "SHADOW_CRESCENT_3"
+      ],
+      "princessNote": {
+        "ar": "أهلة الظل تسرق بريق اللوحة وتنقص طاقتها، لكنها تهمس لي بما أخفاه أخي الثاني.",
+        "en": "The shadow crescents steal the board's luster and lower its score, yet whisper what my second brother hid."
+      }
+    },
+    {
+      "ruleId": "rule_ash_drain",
+      "chapter": {
+        "ar": "باب الاستنزاف والظل",
+        "en": "Chapter of Drain & Shadow"
+      },
+      "title": {
+        "ar": "لهب الرماد",
+        "en": "Ashen Flame"
+      },
+      "formula": [
+        "FLAME_TRIANGLE",
+        "SHADOW_CRESCENT"
+      ],
+      "princessNote": {
+        "ar": "نارٌ ممزوجة بالظل أذابت القفل الحديدي فوراً، لكنها ابتلعت جزءاً من نور الساحة ومن قوتي.",
+        "en": "Fire mixed with shadow melted the iron lock instantly, yet swallowed part of the courtyard's light and my strength."
+      }
+    },
+    {
+      "ruleId": "rule_forgotten_frost",
+      "chapter": {
+        "ar": "باب الاستنزاف والظل",
+        "en": "Chapter of Drain & Shadow"
+      },
+      "title": {
+        "ar": "الصقيع المنسي",
+        "en": "Forgotten Frost"
+      },
+      "formula": [
+        "FROST_HEX",
+        "SHADOW_CRESCENT"
+      ],
+      "princessNote": {
+        "ar": "موجة باردة صامتة مسحت الصف كله كما تُمسح الأسماء من سجلات القصر.",
+        "en": "A silent wave of cold wiped the entire row, just as names are erased from palace ledgers."
+      }
+    },
+    {
+      "ruleId": "rule_forest_burn",
+      "chapter": {
+        "ar": "باب الاستنزاف والظل",
+        "en": "Chapter of Drain & Shadow"
+      },
+      "title": {
+        "ar": "حريق الغابة القديمة",
+        "en": "Burning of the Old Forest"
+      },
+      "formula": [
+        "FLAME_TRIANGLE",
+        "LEAF_DIAMOND"
+      ],
+      "princessNote": {
+        "ar": "الورقة غذّت النار فانفجرت بضراوة... سمعتُ في اللهب أنين أشجار تحترق منذ ثلاثين عاماً.",
+        "en": "The leaf fed the flame until it erupted... inside the blaze I heard trees burning from thirty years ago."
+      }
+    },
+    {
+      "ruleId": "rule_blood_basic",
+      "chapter": {
+        "ar": "باب الختم القرمزي",
+        "en": "Chapter of the Crimson Seal"
+      },
+      "title": {
+        "ar": "الثمن القرمزي",
+        "en": "The Crimson Price"
+      },
+      "formula": [
+        "BLOOD_SIGIL_3"
+      ],
+      "princessNote": {
+        "ar": "قوة مخيفة حطمت الحواجز في لحظة... لكن يدي ترتجف ولم أعد أتذكر دفء الشمس.",
+        "en": "A terrifying force shattered the barriers in an instant... yet my hands shake and I can no longer recall the sun's warmth."
+      }
+    },
+    {
+      "ruleId": "rule_crimson_storm",
+      "chapter": {
+        "ar": "باب الختم القرمزي",
+        "en": "Chapter of the Crimson Seal"
+      },
+      "title": {
+        "ar": "عاصفة الختم",
+        "en": "Storm of the Seal"
+      },
+      "formula": [
+        "BLOOD_SIGIL",
+        "FLAME_TRIANGLE"
+      ],
+      "princessNote": {
+        "ar": "دمٌ ونار مزّقا نصف اللوحة معاً. شعرتُ بشيء ينكسر داخل صدري مع كل حجر تحطم.",
+        "en": "Crimson and flame tore half the board apart. Something inside my chest cracked with every stone that broke."
+      }
+    },
+    {
+      "ruleId": "rule_memory_rift",
+      "chapter": {
+        "ar": "باب الختم القرمزي",
+        "en": "Chapter of the Crimson Seal"
+      },
+      "title": {
+        "ar": "شقّ الذاكرة",
+        "en": "Rift of Memory"
+      },
+      "formula": [
+        "BLOOD_SIGIL",
+        "SHADOW_CRESCENT"
+      ],
+      "princessNote": {
+        "ar": "مزجتُ الختم المحرّم بالظل فانفتحت كل الأقفال دفعة واحدة... لكنني نسيتُ لحن أغنية أمي.",
+        "en": "I fused the forbidden seal with shadow and every lock burst open... yet I forgot the melody of Mother's lullaby."
+      }
+    },
+    {
+      "ruleId": "rule_false_light",
+      "chapter": {
+        "ar": "باب الختم القرمزي",
+        "en": "Chapter of the Crimson Seal"
+      },
+      "title": {
+        "ar": "النور الزائف (سر المملكة)",
+        "en": "The False Light"
+      },
+      "formula": [
+        "BLOOD_SIGIL",
+        "SUN_CIRCLE"
+      ],
+      "princessNote": {
+        "ar": "يا إلهي... حين خلطتُ الختم القرمزي بالشمس وُلد أسطع نور رأيته قط. أهذا هو نور مملكتنا الحقيقي؟!",
+        "en": "Heavens... when crimson met the sun it forged the brightest light I have ever seen. Is this the true light of our kingdom?!"
+      }
+    }
+  ],
+  "princessLiveLines": {
+    "lowMana": [
+      {
+        "ar": "المانا توشك أن تنفد... لم تعد يداي تقويان على احتمال هذا العبء.",
+        "en": "My mana is nearly spent... my hands can barely carry this weight."
+      },
+      {
+        "ar": "ضعفت التعويذة بين أصابعي... بالكاد أجد فيها بقيةً من نور.",
+        "en": "The spell grows weak between my fingers... barely a spark remains."
+      }
+    ],
+    "lowHp": [
+      {
+        "ar": "آه... صدري يؤلمني، كفى! أرجوك توقّف قليلاً.",
+        "en": "Ah... my chest hurts—enough! Please, stop for a while."
+      },
+      {
+        "ar": "لم أعد أستطيع الوقوف... ألا يكفينا ما وصلنا إليه اليوم؟",
+        "en": "I can scarcely stay standing... isn't today's progress enough?"
+      }
+    ],
+    "highFatigue": [
+      {
+        "ar": "عيناي تثقلان من التعب... أريد مساعدتك، لكنني أوشك أن أنهار.",
+        "en": "My eyes grow heavy... I want to help you, yet I am about to collapse."
+      },
+      {
+        "ar": "كفى لهذه الليلة... إن أصررتَ على الإكمال فلن أحتمل أكثر.",
+        "en": "Enough for tonight... if you force me onward, I cannot bear much more."
+      }
+    ],
+    "nextDayStillTired": [
+      {
+        "ar": "عدتَ؟ لم أنم جيداً منذ الأمس... ما زلتُ مرهقة من تعاويذ البارحة.",
+        "en": "You returned? I barely slept since yesterday... last night's spells still weigh on me."
+      },
+      {
+        "ar": "صباح الخير... عذراً، لم أستعد قوتي بعد، لكنني سأحاول إن أردتَ المتابعة.",
+        "en": "Good morning... I am sorry, my strength has not returned yet, though I will try if you insist."
+      }
+    ],
+    "elixirUsed": [
+      {
+        "ar": "أعاد هذا الإكسير بعض أنفاسي... شكراً لأنك لم تتركني أسقط.",
+        "en": "This elixir steadies my breath... thank you for not letting me fall."
+      }
+    ],
+    "cruelSpell": [
+      {
+        "ar": "لماذا تفعل ذلك؟ أعلم أنك تتعجل معرفة ما بعد هذه المرحلة... لكنني أتألم.",
+        "en": "Why do you do this? I know you wish to see what lies ahead... yet it hurts me."
+      }
+    ],
+    "canceledSpell": [
+      {
+        "ar": "انطفأت التعويذة بين يديّ... سأدوّن هذا المزيج في السجل كي لا أنساه.",
+        "en": "The spell faded in my hands... I will record this pairing so I remember."
+      }
+    ],
+    "frozenShapes": [
+      {
+        "ar": "تجمّدت الأشكال فجأة... وصل البرد إلى أطراف أصابعي.",
+        "en": "The shapes froze suddenly... the chill reached my fingertips."
+      }
+    ]
+  },
+  "worlds": [
+    {
+      "worldId": 1,
+      "name": {
+        "ar": "الحديقة الوردية",
+        "en": "The Rose Garden"
+      },
+      "themeKey": "garden_innocence",
+      "newObstacle": "none",
+      "miniGameType": "protect_draw",
+      "audio": {
+        "mode": "innocent_major",
+        "tempoMultiplier": 1,
+        "droneVolume": 0
+      },
+      "palette": {
+        "bg": "#FCE7F3",
+        "panel": "#FFF1F2",
+        "primary": "#EC4899",
+        "accent": "#10B981",
+        "corrupted": "#7C3AED"
+      },
+      "levels": [
+        {
+          "id": "w1_l1",
+          "type": "match3",
+          "pacingRole": "onboarding",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE"
+          ],
+          "movesLimit": 25,
+          "goals": [
+            {
+              "kind": "score",
+              "target": 1200
+            }
+          ],
+          "obstacles": [],
+          "storyTriggerBefore": "w1_intro_garden",
+          "storyTriggerAfter": "w1_brother3_gate",
+          "knowledgeReward": 0
+        },
+        {
+          "id": "w1_l2",
+          "type": "match3",
+          "pacingRole": "flow",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE"
+          ],
+          "movesLimit": 22,
+          "goals": [
+            {
+              "kind": "collect_element",
+              "element": "SUN_CIRCLE",
+              "target": 16
+            }
+          ],
+          "obstacles": [],
+          "storyTriggerBefore": null,
+          "storyTriggerAfter": null,
+          "knowledgeReward": 0
+        },
+        {
+          "id": "w1_l3",
+          "type": "match3",
+          "pacingRole": "challenge",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE"
+          ],
+          "movesLimit": 22,
+          "hasQuestionBox": true,
+          "questionBoxPos": {
+            "row": 3,
+            "col": 3
+          },
+          "questionBoxHitsRequired": 3,
+          "goals": [
+            {
+              "kind": "break_question_box",
+              "target": 3
+            }
+          ],
+          "obstacles": [],
+          "storyTriggerBefore": "w1_question_box_appear",
+          "storyTriggerAfter": "w1_curse_explosion",
+          "knowledgeReward": 6
+        },
+        {
+          "id": "w1_l4",
+          "type": "match3",
+          "pacingRole": "spike",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE",
+            "SHADOW_CRESCENT"
+          ],
+          "movesLimit": 18,
+          "goals": [
+            {
+              "kind": "collect_element",
+              "element": "SHADOW_CRESCENT",
+              "target": 9
+            },
+            {
+              "kind": "score",
+              "target": 1800
+            }
+          ],
+          "obstacles": [],
+          "storyTriggerBefore": "w1_after_curse_board",
+          "storyTriggerAfter": null,
+          "knowledgeReward": 2
+        },
+        {
+          "id": "w1_l5",
+          "type": "match3",
+          "pacingRole": "breather_reward",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE"
+          ],
+          "movesLimit": 22,
+          "goals": [
+            {
+              "kind": "score",
+              "target": 2400
+            }
+          ],
+          "obstacles": [],
+          "storyTriggerBefore": null,
+          "storyTriggerAfter": null,
+          "knowledgeReward": 0
+        },
+        {
+          "id": "w1_mg1",
+          "type": "minigame",
+          "miniGameType": "protect_draw",
+          "storyIntroLine": {
+            "ar": "شرر الختم الأسود يندفع من الشرخ! ارسم قوس الطباشير الروني لحماية فانوس روحها!",
+            "en": "Black sparks erupt from the fissure! Draw a runic chalk arc to shield her spirit lantern!"
+          },
+          "storyWinLine": {
+            "ar": "تراجع الشرر إلى سرداب مفتوح تحت الحديقة... لم تعد هناك عودة إلى الأمس.",
+            "en": "The sparks retreated into a crypt beneath the garden... there is no returning to yesterday."
+          },
+          "knowledgeReward": 2,
+          "params": {
+            "maxChalkLength": 400,
+            "surviveSeconds": 6,
+            "hazardCount": 6,
+            "targetPosition": {
+              "x": 180,
+              "y": 460
+            },
+            "hazardSpawner": {
+              "x": 180,
+              "y": 130
+            }
+          }
+        },
+        {
+          "id": "w1_choice",
+          "type": "story_choice",
+          "storyTriggerBefore": "w1_brother3_panic",
+          "choices": [
+            {
+              "id": "w1_demand_truth",
+              "label": {
+                "ar": "أمسك بيد أخي الثالث وأطالبه بالحقيقة كاملة",
+                "en": "Hold my third brother's hand and demand the whole truth"
+              },
+              "effect": {
+                "mercyChoices": 1,
+                "knowledge": 6
+              }
+            },
+            {
+              "id": "w1_hide_eyes",
+              "label": {
+                "ar": "أخفي عينيّ عنه وأهرب نحو السرداب وحدي",
+                "en": "Hide my eyes from him and slip toward the crypt alone"
+              },
+              "effect": {
+                "leaveChoices": 1,
+                "sanity": 5
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "worldId": 2,
+      "name": {
+        "ar": "أروقة الصمت",
+        "en": "Halls of Silence"
+      },
+      "themeKey": "palace_archive",
+      "newObstacle": "ice_1",
+      "miniGameType": "dig_path",
+      "audio": {
+        "mode": "cursed_minor",
+        "tempoMultiplier": 0.94,
+        "droneVolume": 0.22
+      },
+      "palette": {
+        "bg": "#1C1917",
+        "panel": "#292524",
+        "primary": "#F59E0B",
+        "accent": "#E7E5E4",
+        "corrupted": "#9F1239"
+      },
+      "levels": [
+        {
+          "id": "w2_l1",
+          "type": "match3",
+          "pacingRole": "onboarding",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE",
+            "BLOOD_SIGIL"
+          ],
+          "bloodSpawnWeight": 0.14,
+          "movesLimit": 24,
+          "goals": [
+            {
+              "kind": "clear_obstacle",
+              "obstacle": "ice_1",
+              "target": 8
+            }
+          ],
+          "obstacles": [
+            {
+              "type": "ice_1",
+              "cells": [
+                [
+                  2,
+                  2
+                ],
+                [
+                  2,
+                  3
+                ],
+                [
+                  2,
+                  4
+                ],
+                [
+                  2,
+                  5
+                ],
+                [
+                  5,
+                  2
+                ],
+                [
+                  5,
+                  3
+                ],
+                [
+                  5,
+                  4
+                ],
+                [
+                  5,
+                  5
+                ]
+              ]
+            }
+          ],
+          "storyTriggerBefore": "w2_blood_temptation",
+          "storyTriggerAfter": null,
+          "knowledgeReward": 2
+        },
+        {
+          "id": "w2_l2",
+          "type": "match3",
+          "pacingRole": "flow",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE",
+            "SHADOW_CRESCENT",
+            "BLOOD_SIGIL"
+          ],
+          "bloodSpawnWeight": 0.15,
+          "movesLimit": 22,
+          "goals": [
+            {
+              "kind": "clear_obstacle",
+              "obstacle": "ice_1",
+              "target": 10
+            }
+          ],
+          "obstacles": [
+            {
+              "type": "ice_1",
+              "cells": [
+                [
+                  1,
+                  3
+                ],
+                [
+                  1,
+                  4
+                ],
+                [
+                  3,
+                  1
+                ],
+                [
+                  3,
+                  6
+                ],
+                [
+                  4,
+                  1
+                ],
+                [
+                  4,
+                  6
+                ],
+                [
+                  6,
+                  2
+                ],
+                [
+                  6,
+                  3
+                ],
+                [
+                  6,
+                  4
+                ],
+                [
+                  6,
+                  5
+                ]
+              ]
+            }
+          ],
+          "storyTriggerBefore": null,
+          "storyTriggerAfter": "w2_brother2_encounter",
+          "knowledgeReward": 2
+        },
+        {
+          "id": "w2_l3",
+          "type": "match3",
+          "pacingRole": "challenge",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE",
+            "SHADOW_CRESCENT",
+            "BLOOD_SIGIL"
+          ],
+          "bloodSpawnWeight": 0.18,
+          "movesLimit": 20,
+          "goals": [
+            {
+              "kind": "clear_obstacle",
+              "obstacle": "ice_2",
+              "target": 6
+            }
+          ],
+          "obstacles": [
+            {
+              "type": "ice_2",
+              "cells": [
+                [
+                  3,
+                  2
+                ],
+                [
+                  3,
+                  3
+                ],
+                [
+                  3,
+                  4
+                ],
+                [
+                  3,
+                  5
+                ],
+                [
+                  4,
+                  3
+                ],
+                [
+                  4,
+                  4
+                ]
+              ]
+            }
+          ],
+          "storyTriggerBefore": null,
+          "storyTriggerAfter": null,
+          "knowledgeReward": 0
+        },
+        {
+          "id": "w2_l4",
+          "type": "match3",
+          "pacingRole": "spike",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE",
+            "SHADOW_CRESCENT",
+            "BLOOD_SIGIL"
+          ],
+          "bloodSpawnWeight": 0.22,
+          "movesLimit": 17,
+          "goals": [
+            {
+              "kind": "clear_obstacle",
+              "obstacle": "ice_2",
+              "target": 8
+            },
+            {
+              "kind": "score",
+              "target": 3200
+            }
+          ],
+          "obstacles": [
+            {
+              "type": "ice_2",
+              "cells": [
+                [
+                  2,
+                  2
+                ],
+                [
+                  2,
+                  5
+                ],
+                [
+                  3,
+                  3
+                ],
+                [
+                  3,
+                  4
+                ],
+                [
+                  4,
+                  3
+                ],
+                [
+                  4,
+                  4
+                ],
+                [
+                  5,
+                  2
+                ],
+                [
+                  5,
+                  5
+                ]
+              ]
+            }
+          ],
+          "storyTriggerBefore": null,
+          "storyTriggerAfter": "w2_mother_record_hint",
+          "knowledgeReward": 2
+        },
+        {
+          "id": "w2_l5",
+          "type": "match3",
+          "pacingRole": "breather_reward",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE"
+          ],
+          "movesLimit": 23,
+          "goals": [
+            {
+              "kind": "score",
+              "target": 3600
+            }
+          ],
+          "obstacles": [
+            {
+              "type": "ice_1",
+              "cells": [
+                [
+                  3,
+                  3
+                ],
+                [
+                  3,
+                  4
+                ],
+                [
+                  4,
+                  3
+                ],
+                [
+                  4,
+                  4
+                ]
+              ]
+            }
+          ],
+          "storyTriggerBefore": null,
+          "storyTriggerAfter": null,
+          "knowledgeReward": 0
+        },
+        {
+          "id": "w2_mg1",
+          "type": "minigame",
+          "miniGameType": "dig_path",
+          "storyIntroLine": {
+            "ar": "وصية والدتها مدفونة تحت رماد المخطوطات المحترقة. افتح مساراً لقطرة النور دون لمس الجمر!",
+            "en": "Her mother's testament lies buried beneath burned parchment ash. Carve a path for the light drop without touching the embers!"
+          },
+          "storyWinLine": {
+            "ar": "انكسر الختم الشمعي... «لم أمت يا صغيرتي؛ نزلتُ إلى الختم كي لا يفتكوا بكم.»",
+            "en": "The wax seal broke... \"I did not die, little one; I entered the seal so they would not harm you.\""
+          },
+          "knowledgeReward": 6,
+          "params": {
+            "cellSize": 18,
+            "brushRadius": 26,
+            "emberHazards": [
+              {
+                "x": 135,
+                "y": 270,
+                "radius": 16
+              },
+              {
+                "x": 225,
+                "y": 350,
+                "radius": 16
+              },
+              {
+                "x": 165,
+                "y": 430,
+                "radius": 16
+              }
+            ],
+            "lightDropStart": {
+              "x": 180,
+              "y": 110
+            },
+            "sealGoal": {
+              "x": 180,
+              "y": 540,
+              "radius": 28
+            }
+          }
+        },
+        {
+          "id": "w2_choice",
+          "type": "story_choice",
+          "storyTriggerBefore": "w2_archive_ledger",
+          "choices": [
+            {
+              "id": "w2_memorize_names",
+              "label": {
+                "ar": "أحفظ أسماء المحبوسين تحت القصر لإنصافهم يوماً",
+                "en": "Memorize the names trapped beneath the palace to honor them"
+              },
+              "effect": {
+                "mercyChoices": 1,
+                "knowledge": 8,
+                "sanity": -4
+              }
+            },
+            {
+              "id": "w2_close_ledger",
+              "label": {
+                "ar": "أطوي السجل المحترق؛ لا ذنب لي في جريمة أبي",
+                "en": "Close the burned ledger; Father's crime is not my burden"
+              },
+              "effect": {
+                "leaveChoices": 1,
+                "sanity": 6
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "worldId": 3,
+      "name": {
+        "ar": "ساحة الرماد والأسوار",
+        "en": "Courtyard of Ash & Ramparts"
+      },
+      "themeKey": "ash_battlements",
+      "newObstacle": "lock",
+      "miniGameType": "tangled_chains",
+      "audio": {
+        "mode": "cursed_minor",
+        "tempoMultiplier": 0.88,
+        "droneVolume": 0.42
+      },
+      "palette": {
+        "bg": "#0F172A",
+        "panel": "#1E293B",
+        "primary": "#64748B",
+        "accent": "#CBD5E1",
+        "corrupted": "#DC2626"
+      },
+      "levels": [
+        {
+          "id": "w3_l1",
+          "type": "match3",
+          "pacingRole": "onboarding",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE",
+            "SHADOW_CRESCENT",
+            "BLOOD_SIGIL"
+          ],
+          "bloodSpawnWeight": 0.16,
+          "movesLimit": 23,
+          "goals": [
+            {
+              "kind": "clear_obstacle",
+              "obstacle": "lock",
+              "target": 6
+            }
+          ],
+          "obstacles": [
+            {
+              "type": "lock",
+              "cells": [
+                [
+                  2,
+                  2
+                ],
+                [
+                  2,
+                  5
+                ],
+                [
+                  4,
+                  2
+                ],
+                [
+                  4,
+                  5
+                ],
+                [
+                  6,
+                  3
+                ],
+                [
+                  6,
+                  4
+                ]
+              ]
+            }
+          ],
+          "storyTriggerBefore": "w3_brother1_walls",
+          "storyTriggerAfter": null,
+          "knowledgeReward": 2
+        },
+        {
+          "id": "w3_l2",
+          "type": "match3",
+          "pacingRole": "flow",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE",
+            "SHADOW_CRESCENT",
+            "BLOOD_SIGIL"
+          ],
+          "bloodSpawnWeight": 0.18,
+          "movesLimit": 21,
+          "goals": [
+            {
+              "kind": "clear_obstacle",
+              "obstacle": "lock",
+              "target": 8
+            }
+          ],
+          "obstacles": [
+            {
+              "type": "lock",
+              "cells": [
+                [
+                  1,
+                  3
+                ],
+                [
+                  1,
+                  4
+                ],
+                [
+                  3,
+                  1
+                ],
+                [
+                  3,
+                  6
+                ],
+                [
+                  5,
+                  2
+                ],
+                [
+                  5,
+                  5
+                ],
+                [
+                  6,
+                  3
+                ],
+                [
+                  6,
+                  4
+                ]
+              ]
+            }
+          ],
+          "storyTriggerBefore": null,
+          "storyTriggerAfter": null,
+          "knowledgeReward": 0
+        },
+        {
+          "id": "w3_l3",
+          "type": "match3",
+          "pacingRole": "challenge",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE",
+            "SHADOW_CRESCENT",
+            "BLOOD_SIGIL"
+          ],
+          "bloodSpawnWeight": 0.2,
+          "movesLimit": 19,
+          "goals": [
+            {
+              "kind": "clear_obstacle",
+              "obstacle": "lock",
+              "target": 6
+            },
+            {
+              "kind": "clear_obstacle",
+              "obstacle": "ice_1",
+              "target": 6
+            }
+          ],
+          "obstacles": [
+            {
+              "type": "lock",
+              "cells": [
+                [
+                  2,
+                  2
+                ],
+                [
+                  2,
+                  5
+                ],
+                [
+                  4,
+                  2
+                ],
+                [
+                  4,
+                  5
+                ],
+                [
+                  6,
+                  3
+                ],
+                [
+                  6,
+                  4
+                ]
+              ]
+            },
+            {
+              "type": "ice_1",
+              "cells": [
+                [
+                  3,
+                  3
+                ],
+                [
+                  3,
+                  4
+                ],
+                [
+                  4,
+                  3
+                ],
+                [
+                  4,
+                  4
+                ],
+                [
+                  5,
+                  3
+                ],
+                [
+                  5,
+                  4
+                ]
+              ]
+            }
+          ],
+          "storyTriggerBefore": null,
+          "storyTriggerAfter": "w3_brother1_reason",
+          "knowledgeReward": 4
+        },
+        {
+          "id": "w3_l4",
+          "type": "match3",
+          "pacingRole": "spike",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE",
+            "SHADOW_CRESCENT",
+            "BLOOD_SIGIL"
+          ],
+          "bloodSpawnWeight": 0.24,
+          "movesLimit": 17,
+          "goals": [
+            {
+              "kind": "clear_obstacle",
+              "obstacle": "lock",
+              "target": 8
+            },
+            {
+              "kind": "clear_obstacle",
+              "obstacle": "ice_2",
+              "target": 4
+            }
+          ],
+          "obstacles": [
+            {
+              "type": "lock",
+              "cells": [
+                [
+                  1,
+                  2
+                ],
+                [
+                  1,
+                  5
+                ],
+                [
+                  3,
+                  2
+                ],
+                [
+                  3,
+                  5
+                ],
+                [
+                  5,
+                  2
+                ],
+                [
+                  5,
+                  5
+                ],
+                [
+                  6,
+                  3
+                ],
+                [
+                  6,
+                  4
+                ]
+              ]
+            },
+            {
+              "type": "ice_2",
+              "cells": [
+                [
+                  3,
+                  3
+                ],
+                [
+                  3,
+                  4
+                ],
+                [
+                  4,
+                  3
+                ],
+                [
+                  4,
+                  4
+                ]
+              ]
+            }
+          ],
+          "storyTriggerBefore": null,
+          "storyTriggerAfter": null,
+          "knowledgeReward": 0
+        },
+        {
+          "id": "w3_l5",
+          "type": "match3",
+          "pacingRole": "breather_reward",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE"
+          ],
+          "movesLimit": 23,
+          "goals": [
+            {
+              "kind": "score",
+              "target": 4200
+            }
+          ],
+          "obstacles": [],
+          "storyTriggerBefore": null,
+          "storyTriggerAfter": null,
+          "knowledgeReward": 0
+        },
+        {
+          "id": "w3_mg1",
+          "type": "minigame",
+          "miniGameType": "tangled_chains",
+          "storyIntroLine": {
+            "ar": "بوابة السرداب الملكي موصدة بسلاسل رونية متقاطعة. انقل أطراف السلاسل إلى الحلقات الفارغة لفك كل تقاطع!",
+            "en": "The royal crypt gate is bound by crossed runic chains. Move chain ends to empty sockets until none cross!"
+          },
+          "storyWinLine": {
+            "ar": "تحطمت أقفال الأخ الأكبر... وقال بصوت خافت: «إن كسرتِ الختم، فاحملي جوعهم على كتفيكِ.»",
+            "en": "Her eldest brother's locks shattered... he murmured: \"If you break the seal, carry their hunger upon your shoulders.\""
+          },
+          "knowledgeReward": 4,
+          "params": {
+            "socketCount": 8,
+            "circleCenter": {
+              "x": 180,
+              "y": 340
+            },
+            "circleRadius": 128,
+            "chains": [
+              {
+                "id": "c1",
+                "startSocket": 0,
+                "endSocket": 4
+              },
+              {
+                "id": "c2",
+                "startSocket": 1,
+                "endSocket": 5
+              },
+              {
+                "id": "c3",
+                "startSocket": 2,
+                "endSocket": 6
+              },
+              {
+                "id": "c4",
+                "startSocket": 3,
+                "endSocket": 7
+              }
+            ],
+            "initialMovesTarget": 8
+          }
+        },
+        {
+          "id": "w3_choice",
+          "type": "story_choice",
+          "storyTriggerBefore": "w3_wounded_guard",
+          "choices": [
+            {
+              "id": "w3_heal_guard",
+              "label": {
+                "ar": "أطهّر جرح الحارس المصاب بنور روحي قبل النزول",
+                "en": "Cleanse the wounded guard with my own light before descending"
+              },
+              "effect": {
+                "mercyChoices": 1,
+                "soul": -4,
+                "sanity": 5,
+                "knowledge": 4
+              }
+            },
+            {
+              "id": "w3_pass_silently",
+              "label": {
+                "ar": "أعبر بصمت؛ كل من في القلعة اختار مكانه",
+                "en": "Pass in silence; everyone in this fortress chose their place"
+              },
+              "effect": {
+                "leaveChoices": 1,
+                "knowledge": 5
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "worldId": 4,
+      "name": {
+        "ar": "غرفة المرايا والقرار",
+        "en": "Chamber of Mirrors"
+      },
+      "themeKey": "mirrors_sanctum",
+      "newObstacle": "sand",
+      "miniGameType": "mirror_trap",
+      "audio": {
+        "mode": "cursed_minor",
+        "tempoMultiplier": 0.82,
+        "droneVolume": 0.65
+      },
+      "palette": {
+        "bg": "#09090B",
+        "panel": "#18181B",
+        "primary": "#E4E4E7",
+        "accent": "#BE123C",
+        "corrupted": "#7F1D1D"
+      },
+      "levels": [
+        {
+          "id": "w4_l1",
+          "type": "match3",
+          "pacingRole": "onboarding",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE",
+            "SHADOW_CRESCENT",
+            "BLOOD_SIGIL"
+          ],
+          "bloodSpawnWeight": 0.18,
+          "movesLimit": 23,
+          "goals": [
+            {
+              "kind": "clear_obstacle",
+              "obstacle": "sand",
+              "target": 10
+            }
+          ],
+          "obstacles": [
+            {
+              "type": "sand",
+              "cells": [
+                [
+                  5,
+                  2
+                ],
+                [
+                  5,
+                  3
+                ],
+                [
+                  5,
+                  4
+                ],
+                [
+                  5,
+                  5
+                ],
+                [
+                  6,
+                  1
+                ],
+                [
+                  6,
+                  2
+                ],
+                [
+                  6,
+                  3
+                ],
+                [
+                  6,
+                  4
+                ],
+                [
+                  6,
+                  5
+                ],
+                [
+                  6,
+                  6
+                ]
+              ]
+            }
+          ],
+          "storyTriggerBefore": "w4_king_mirrors",
+          "storyTriggerAfter": null,
+          "knowledgeReward": 2
+        },
+        {
+          "id": "w4_l2",
+          "type": "match3",
+          "pacingRole": "flow",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE",
+            "SHADOW_CRESCENT",
+            "BLOOD_SIGIL"
+          ],
+          "bloodSpawnWeight": 0.18,
+          "movesLimit": 21,
+          "goals": [
+            {
+              "kind": "clear_obstacle",
+              "obstacle": "sand",
+              "target": 12
+            }
+          ],
+          "obstacles": [
+            {
+              "type": "sand",
+              "cells": [
+                [
+                  4,
+                  2
+                ],
+                [
+                  4,
+                  5
+                ],
+                [
+                  5,
+                  2
+                ],
+                [
+                  5,
+                  3
+                ],
+                [
+                  5,
+                  4
+                ],
+                [
+                  5,
+                  5
+                ],
+                [
+                  6,
+                  1
+                ],
+                [
+                  6,
+                  2
+                ],
+                [
+                  6,
+                  3
+                ],
+                [
+                  6,
+                  4
+                ],
+                [
+                  6,
+                  5
+                ],
+                [
+                  6,
+                  6
+                ]
+              ]
+            }
+          ],
+          "storyTriggerBefore": null,
+          "storyTriggerAfter": "w4_forest_betrayal_truth",
+          "knowledgeReward": 4
+        },
+        {
+          "id": "w4_l3",
+          "type": "match3",
+          "pacingRole": "challenge",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE",
+            "SHADOW_CRESCENT",
+            "BLOOD_SIGIL"
+          ],
+          "bloodSpawnWeight": 0.22,
+          "movesLimit": 19,
+          "goals": [
+            {
+              "kind": "clear_obstacle",
+              "obstacle": "sand",
+              "target": 8
+            },
+            {
+              "kind": "clear_obstacle",
+              "obstacle": "lock",
+              "target": 6
+            }
+          ],
+          "obstacles": [
+            {
+              "type": "lock",
+              "cells": [
+                [
+                  2,
+                  2
+                ],
+                [
+                  2,
+                  5
+                ],
+                [
+                  3,
+                  2
+                ],
+                [
+                  3,
+                  5
+                ],
+                [
+                  4,
+                  3
+                ],
+                [
+                  4,
+                  4
+                ]
+              ]
+            },
+            {
+              "type": "sand",
+              "cells": [
+                [
+                  6,
+                  0
+                ],
+                [
+                  6,
+                  1
+                ],
+                [
+                  6,
+                  2
+                ],
+                [
+                  6,
+                  3
+                ],
+                [
+                  6,
+                  4
+                ],
+                [
+                  6,
+                  5
+                ],
+                [
+                  6,
+                  6
+                ],
+                [
+                  6,
+                  7
+                ]
+              ]
+            }
+          ],
+          "storyTriggerBefore": null,
+          "storyTriggerAfter": null,
+          "knowledgeReward": 0
+        },
+        {
+          "id": "w4_l4",
+          "type": "match3",
+          "pacingRole": "spike",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE",
+            "SHADOW_CRESCENT",
+            "BLOOD_SIGIL"
+          ],
+          "bloodSpawnWeight": 0.25,
+          "movesLimit": 17,
+          "goals": [
+            {
+              "kind": "clear_obstacle",
+              "obstacle": "sand",
+              "target": 10
+            },
+            {
+              "kind": "clear_obstacle",
+              "obstacle": "ice_2",
+              "target": 4
+            },
+            {
+              "kind": "clear_obstacle",
+              "obstacle": "lock",
+              "target": 4
+            }
+          ],
+          "obstacles": [
+            {
+              "type": "ice_2",
+              "cells": [
+                [
+                  3,
+                  3
+                ],
+                [
+                  3,
+                  4
+                ],
+                [
+                  4,
+                  3
+                ],
+                [
+                  4,
+                  4
+                ]
+              ]
+            },
+            {
+              "type": "lock",
+              "cells": [
+                [
+                  2,
+                  2
+                ],
+                [
+                  2,
+                  5
+                ],
+                [
+                  5,
+                  2
+                ],
+                [
+                  5,
+                  5
+                ]
+              ]
+            },
+            {
+              "type": "sand",
+              "cells": [
+                [
+                  6,
+                  1
+                ],
+                [
+                  6,
+                  2
+                ],
+                [
+                  6,
+                  3
+                ],
+                [
+                  6,
+                  4
+                ],
+                [
+                  6,
+                  5
+                ],
+                [
+                  6,
+                  6
+                ],
+                [
+                  7,
+                  2
+                ],
+                [
+                  7,
+                  3
+                ],
+                [
+                  7,
+                  4
+                ],
+                [
+                  7,
+                  5
+                ]
+              ]
+            }
+          ],
+          "storyTriggerBefore": null,
+          "storyTriggerAfter": "w4_mother_final_whisper",
+          "knowledgeReward": 2
+        },
+        {
+          "id": "w4_l5",
+          "type": "match3",
+          "pacingRole": "breather_reward",
+          "rows": 8,
+          "cols": 8,
+          "allowedElements": [
+            "SUN_CIRCLE",
+            "LEAF_DIAMOND",
+            "FROST_HEX",
+            "FLAME_TRIANGLE",
+            "SHADOW_CRESCENT"
+          ],
+          "movesLimit": 24,
+          "goals": [
+            {
+              "kind": "score",
+              "target": 5000
+            }
+          ],
+          "obstacles": [
+            {
+              "type": "sand",
+              "cells": [
+                [
+                  6,
+                  2
+                ],
+                [
+                  6,
+                  3
+                ],
+                [
+                  6,
+                  4
+                ],
+                [
+                  6,
+                  5
+                ]
+              ]
+            }
+          ],
+          "storyTriggerBefore": null,
+          "storyTriggerAfter": null,
+          "knowledgeReward": 0
+        },
+        {
+          "id": "w4_mg1",
+          "type": "minigame",
+          "miniGameType": "mirror_trap",
+          "storyIntroLine": {
+            "ar": "شظية اللعنة الأخيرة تهيج داخل المرآة الكبرى! ارسم خطوط الختم الأفقية والعمودية لحصرها في أقل من ربع المساحة!",
+            "en": "The final shard of the curse rages within the great mirror! Draw horizontal and vertical seal lines to trap it under a quarter of the glass!"
+          },
+          "storyWinLine": {
+            "ar": "سكنت المرايا كلها... وصار قلب النور المسروق مكشوفاً أمام يديك.",
+            "en": "Every mirror fell silent... and the stolen Heart of Light now lies exposed before you."
+          },
+          "knowledgeReward": 4,
+          "params": {
+            "arena": {
+              "x": 24,
+              "y": 140,
+              "width": 312,
+              "height": 390
+            },
+            "shardSpeed": 245,
+            "wallGrowSpeed": 440,
+            "candles": 3,
+            "targetAreaPercent": 25
+          }
+        },
+        {
+          "id": "w4_choice",
+          "type": "story_choice",
+          "storyTriggerBefore": "w4_fourth_wall_final",
+          "choices": [
+            {
+              "id": "choice_throne_justice",
+              "label": {
+                "ar": "أحمل التاج، أفكّ الختم تدريجياً، وأردّ المظالم",
+                "en": "Take the crown, unbind the seal slowly, and repay the wronged"
+              },
+              "effect": {
+                "mercyChoices": 2,
+                "knowledge": 12
+              }
+            },
+            {
+              "id": "choice_free_departure",
+              "label": {
+                "ar": "أخلع التاج عند البوابة وأرحل حرة خارج الإمبراطورية",
+                "en": "Leave the crown at the gate and walk free beyond the empire"
+              },
+              "effect": {
+                "leaveChoices": 2,
+                "sanity": 10
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "storyDialogues": {
+    "w1_intro_garden": {
+      "speaker": {
+        "ar": "الأميرة (12 عاماً)",
+        "en": "The Princess (12)"
+      },
+      "portrait": "naive_happy",
+      "lines": [
+        {
+          "ar": "فراشة ذهبية خلف السياج المكسور؟ إخوتي يقولون لا شيء هنا... لكنهم يبالغون دائماً!",
+          "en": "A golden butterfly beyond the broken fence? My brothers claim nothing is here... yet they always exaggerate!"
+        },
+        {
+          "ar": "انظر! كلما جمعتُ هذه النقوش المضيئة معاً تتنفّس الحديقة بألوان جديدة!",
+          "en": "Look! Whenever I gather these glowing shapes, the garden breathes in new colors!"
+        }
+      ]
+    },
+    "w1_brother3_gate": {
+      "speaker": {
+        "ar": "الأخ الثالث (22 عاماً)",
+        "en": "Third Brother (22)"
+      },
+      "portrait": "naive_happy",
+      "lines": [
+        {
+          "ar": "تبقين هنا وحدكِ دائماً... استمتعي بألوانكِ يا صغيرتي، ولا تقتربي من الحجر الداكن وسط الساحة.",
+          "en": "Always wandering here alone... enjoy your colors, little sister, and stay away from the dark stone at the center."
+        }
+      ]
+    },
+    "w1_question_box_appear": {
+      "speaker": {
+        "ar": "الأميرة",
+        "en": "The Princess"
+      },
+      "portrait": "naive_happy",
+      "lines": [
+        {
+          "ar": "حجر أسود عليه علامة استفهام؟ ربما خبّأ لي أخي هدية... لحظة، لماذا سقطت الفراشة رماداً فوقه؟!",
+          "en": "A black stone bearing a question mark? Perhaps a hidden gift... wait, why did the butterfly fall to ash upon it?!"
+        }
+      ]
+    },
+    "w1_curse_explosion": {
+      "speaker": {
+        "ar": "همس من تحت البلاط",
+        "en": "Whisper Beneath the Stone"
+      },
+      "portrait": "cursed_shock",
+      "isWhisper": true,
+      "lines": [
+        {
+          "ar": "أخيراً... انفتحت عينٌ واحدة داخل القصر. لا تتركي نورهم الزائف يبتلعكِ كما ابتلعني يا ابنتي.",
+          "en": "At last... one pair of eyes has opened inside the palace. Do not let their false light swallow you as it swallowed me, my daughter."
+        }
+      ]
+    },
+    "w1_after_curse_board": {
+      "speaker": {
+        "ar": "الأميرة",
+        "en": "The Princess"
+      },
+      "portrait": "cursed_shock",
+      "lines": [
+        {
+          "ar": "الزهور الوردية كانت رماداً؟! وهذه الساحة... ليست حديقة، إنها دائرة ختم محفورة في الحجر!",
+          "en": "The pink blossoms were ash?! And this courtyard... is no garden, it is a seal circle carved into stone!"
+        }
+      ]
+    },
+    "w1_brother3_panic": {
+      "speaker": {
+        "ar": "الأخ الثالث",
+        "en": "Third Brother"
+      },
+      "portrait": "weary_cracked",
+      "lines": [
+        {
+          "ar": "لمستِ الحجر الأوسط، أليس كذلك؟! أرجوكِ تظاهري بأنكِ لم تري شيئاً قبل أن يعلم أخونا الأكبر!",
+          "en": "You touched the center stone, didn't you?! Please pretend you saw nothing before our eldest brother finds out!"
+        }
+      ]
+    },
+    "w2_blood_temptation": {
+      "speaker": {
+        "ar": "الأميرة",
+        "en": "The Princess"
+      },
+      "portrait": "weary_cracked",
+      "lines": [
+        {
+          "ar": "هذه النقوش القرمزية تنبض بقوة مرعبة... تكسر الجليد فوراً، لكن كل لمسة منها تسرق شيئاً من دفء صدري.",
+          "en": "These crimson sigils pulse with dreadful power... they shatter ice at once, yet each touch steals warmth from my chest."
+        }
+      ]
+    },
+    "w2_brother2_encounter": {
+      "speaker": {
+        "ar": "الأخ الثاني (وزير الأرشيف)",
+        "en": "Second Brother (Archivist)"
+      },
+      "portrait": "weary_cracked",
+      "lines": [
+        {
+          "ar": "صنعتُ لكِ الحديقة الوردية وأحرقتُ نصف السجلات لأحميكِ. في هذه المملكة، الجهل هو آخر أشكال الرحمة.",
+          "en": "I built the rose garden and burned half the ledgers to shield you. In this realm, ignorance is the last form of mercy."
+        }
+      ]
+    },
+    "w2_mother_record_hint": {
+      "speaker": {
+        "ar": "مخطوطة ممزقة",
+        "en": "Torn Parchment"
+      },
+      "portrait": "cursed_shock",
+      "lines": [
+        {
+          "ar": "«في الليلة الرابعة عشرة، نزلت الملكة إلى السرداب طوعاً... ومنذ تلك الليلة استقر نور القصر.»",
+          "en": "\"On the fourteenth night, the Queen walked into the crypt willingly... and since that night the palace light has never flickered.\""
+        }
+      ]
+    },
+    "w2_archive_ledger": {
+      "speaker": {
+        "ar": "الأميرة",
+        "en": "The Princess"
+      },
+      "portrait": "weary_cracked",
+      "lines": [
+        {
+          "ar": "هذا الدفتر يحمل أسماء حراس الغابة الذين بُني القصر فوق أرواحهم... ماذا أفعل به؟",
+          "en": "This ledger holds the names of the forest wardens buried beneath our walls... what should I do with it?"
+        }
+      ]
+    },
+    "w3_brother1_walls": {
+      "speaker": {
+        "ar": "الأخ الأول (ولي العهد)",
+        "en": "Eldest Brother (Crown Prince)"
+      },
+      "portrait": "weary_cracked",
+      "lines": [
+        {
+          "ar": "تنظرين إليّ كوحش لأنكِ في الثانية عشرة. خارج هذه الأسوار شتاء ومجاعة لا يوقفهما إلا هذا الختم.",
+          "en": "You see a monster because you are twelve. Beyond these ramparts wait winter and famine that only this seal holds back."
+        }
+      ]
+    },
+    "w3_brother1_reason": {
+      "speaker": {
+        "ar": "الأخ الأول",
+        "en": "Eldest Brother"
+      },
+      "portrait": "weary_cracked",
+      "lines": [
+        {
+          "ar": "نرفع شعار الصلاح والصفاء والعدل... لكن حين تدخل إمبراطوريتنا مملكةً أخرى نُجبَر على الإيذاء والقتل والسبي وتدمير البيوت.",
+          "en": "We carry banners of virtue, purity, and justice... yet whenever our empire enters another realm, necessity forces harm, killing, captives, and ruin."
+        },
+        {
+          "ar": "لو أرخيتُ قبضتي ليلةً واحدة، لانقلب كل ذلك علينا نحن.",
+          "en": "If I loosened my grip for a single night, all of it would turn back upon us."
+        }
+      ]
+    },
+    "w3_wounded_guard": {
+      "speaker": {
+        "ar": "الأميرة",
+        "en": "The Princess"
+      },
+      "portrait": "weary_cracked",
+      "lines": [
+        {
+          "ar": "حارس شاب يرتجف عند البوابة بعد أن مسّه شرر الختم... قوتي متعبة، فهل أتوقف لأجله؟",
+          "en": "A young guard trembles by the gate, scorched by sparks from the seal... my strength is low, yet should I stop for him?"
+        }
+      ]
+    },
+    "w4_king_mirrors": {
+      "speaker": {
+        "ar": "الملك (الأب)",
+        "en": "The King (Father)"
+      },
+      "portrait": "fading_ghost",
+      "lines": [
+        {
+          "ar": "وضعتُ عشرات المرايا حولي كي أضاعف النور... فما رأيتُ في كل مرآة سوى الليلة التي خنتُ فيها الغابة.",
+          "en": "I lined this hall with mirrors to multiply the light... yet every glass shows only the night I betrayed the forest."
+        }
+      ]
+    },
+    "w4_forest_betrayal_truth": {
+      "speaker": {
+        "ar": "الملك",
+        "en": "The King"
+      },
+      "portrait": "fading_ghost",
+      "lines": [
+        {
+          "ar": "أعطوني خبزاً وسحراً لشعبي الجائع، فسرقتُ قلب نورهم ودفنته تحت أساس القصر لأصنع «أكبر إمبراطورية».",
+          "en": "They gave bread and magic to my starving people, and I stole the heart of their light beneath our foundations to build \"the greatest empire.\""
+        }
+      ]
+    },
+    "w4_mother_final_whisper": {
+      "speaker": {
+        "ar": "همس الملكة (الأم)",
+        "en": "The Queen's Whisper"
+      },
+      "portrait": "weary_cracked",
+      "isWhisper": true,
+      "lines": [
+        {
+          "ar": "وصلتِ إلى النهاية يا صغيرتي... لا تحملي ذنب أبيكِ وحدكِ، ولا تصيري نسخةً منه.",
+          "en": "You have reached the end, little one... do not carry your father's guilt alone, nor become a shadow of him."
+        }
+      ]
+    },
+    "w4_fourth_wall_final": {
+      "speaker": {
+        "ar": "الأميرة (إليك مباشرة)",
+        "en": "The Princess (To You)"
+      },
+      "portrait": "weary_cracked",
+      "lines": [
+        {
+          "ar": "أنتَ كنتَ معي منذ أول حجر في الحديقة. كنتَ من يختار متى أحتمي بالنور ومتى أحترق. ماذا ترى الآن؟",
+          "en": "You have walked beside me since the very first stone. You chose when I stayed safe in the light and when I burned. What do you choose now?"
+        }
+      ]
+    },
+    "mother_echo_rescue": {
+      "speaker": {
+        "ar": "طيف الأم (من قلب الختم)",
+        "en": "Mother's Echo (From the Seal)"
+      },
+      "portrait": "cursed_shock",
+      "isWhisper": true,
+      "lines": [
+        {
+          "ar": "ليس اليوم يا صغيرتي... لن يأخذنا هذا الختم معاً. طهّرتُ لكِ اللوحة هذه المرة، فابتعدي عن النقش القرمزي!",
+          "en": "Not today, my little one... this seal will not take us both. I have cleansed the board this once—turn away from the crimson sigil!"
+        }
+      ]
+    }
+  },
+  "endings": [
+    {
+      "id": "ending_death_silent",
+      "priority": 1,
+      "title": {
+        "ar": "نهاية الفناء الصامت (موت الأميرة)",
+        "en": "The Silent Ruin (The Princess Perishes)"
+      },
+      "condition": {
+        "or": [
+          {
+            "soul_lte": 0
+          },
+          {
+            "deaths_gte": 12
+          }
+        ]
+      },
+      "portrait": "empty",
+      "allowContinueEmptyBoard": true,
+      "audioOverride": "wind_empty",
+      "lines": [
+        {
+          "ar": "انطفأ آخر نفس في الساحة الحجرية، وماتت الأميرة تحت ثقل التعاويذ والإرهاق.",
+          "en": "The final breath faded across the stone courtyard, and the princess perished beneath spells and exhaustion."
+        },
+        {
+          "ar": "يمكنك الاستمرار في تحريك الأحجار إن أردت... لكن لا أحد سيصفّق لك بعد الآن.",
+          "en": "You may keep sliding the stones if you wish... yet no one remains to applaud."
+        }
+      ]
+    },
+    {
+      "id": "ending_rosy_delusion",
+      "priority": 2,
+      "title": {
+        "ar": "نهاية سجن التصورات الوردية (المسار الضعيف)",
+        "en": "Cage of Rosy Illusions (The Weak Path)"
+      },
+      "condition": {
+        "or": [
+          {
+            "sanity_lte": 15
+          },
+          {
+            "knowledge_lt": 60
+          }
+        ]
+      },
+      "portrait": "hollow_smile",
+      "allowContinueEmptyBoard": true,
+      "paletteOverride": {
+        "bg": "#FF9CE3",
+        "panel": "#FFC2F0",
+        "primary": "#FF1493",
+        "accent": "#FFE600",
+        "corrupted": "#FF69B4"
+      },
+      "lines": [
+        {
+          "ar": "بقيت محبوسةً في تصوراتها الوردية ولم يتغير شيء في المملكة... كل شيء جميل في مملكة النور!",
+          "en": "She stayed trapped inside her rosy illusions and nothing in the realm ever changed... everything is lovely in the Kingdom of Light!"
+        }
+      ]
+    },
+    {
+      "id": "ending_sovereign_redress",
+      "priority": 3,
+      "title": {
+        "ar": "نهاية العرش والعدل",
+        "en": "Crown of Redress"
+      },
+      "condition": {
+        "all": [
+          {
+            "knowledge_gte": 75
+          },
+          {
+            "sanity_gte": 40
+          },
+          {
+            "mercyChoices_gte_leaveChoices": true
+          }
+        ]
+      },
+      "portrait": "sovereign",
+      "allowContinueEmptyBoard": false,
+      "lines": [
+        {
+          "ar": "شكراً لأنك لم تتركني أنكسر ولم تشترِ نصري بروحي.",
+          "en": "Thank you for never letting me break, and for refusing to buy victory with my soul."
+        },
+        {
+          "ar": "سأحمل هذا التاج الثقيل لا لأخفي الشرخ... بل لأفكّ الختم حجراً بعد حجر وأردّ المظالم لأصحابها.",
+          "en": "I will bear this heavy crown not to hide the fracture... but to unbind the seal stone by stone and repay those we wronged."
+        }
+      ]
+    },
+    {
+      "id": "ending_free_departure",
+      "priority": 4,
+      "title": {
+        "ar": "نهاية الرحيل الحر",
+        "en": "The Free Departure"
+      },
+      "condition": {
+        "defaultFallback": true
+      },
+      "portrait": "free_traveler",
+      "allowContinueEmptyBoard": false,
+      "lines": [
+        {
+          "ar": "كل من يجلس على عرش بُني فوق مقبرة يصير حارساً لها يوماً ما.",
+          "en": "Everyone who sits upon a throne built over a grave becomes its jailer one day."
+        },
+        {
+          "ar": "تركتُ التاج عند البوابة ومشيتُ خارج الأسوار... لأول مرة في حياتي، أرى ضوء شمس لا يدفع ثمنه أحد.",
+          "en": "I laid the crown beside the gate and walked beyond the walls... for the first time, I see sunlight no one pays for."
+        }
+      ]
+    }
+  ]
+}
