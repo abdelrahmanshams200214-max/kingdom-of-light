@@ -1,0 +1,80 @@
+import Phaser from 'phaser';
+import { ProceduralAudio } from '../audio/ProceduralAudio';
+import { getWorldConfig } from '../config/balance';
+import { I18nSystem } from '../core/I18nSystem';
+import { PrincessVitalsSystem, type OfflineRecoveryResult } from '../core/PrincessVitalsSystem';
+import { SaveSystem } from '../core/SaveSystem';
+import { SpellLogSystem } from '../core/SpellLogSystem';
+import { StorySystem } from '../core/StorySystem';
+import { ProceduralAssets } from '../renderer/ProceduralAssets';
+import type { GameSaveData } from '../types/gameTypes';
+
+export interface GameRuntimeServices {
+  saveSystem: SaveSystem;
+  saveData: GameSaveData;
+  i18n: I18nSystem;
+  vitals: PrincessVitalsSystem;
+  story: StorySystem;
+  spellLog: SpellLogSystem;
+  audio: ProceduralAudio;
+  offlineRecovery: OfflineRecoveryResult;
+}
+
+export const REGISTRY_SERVICES_KEY = 'kol_services';
+
+export class BootScene extends Phaser.Scene {
+  constructor() {
+    super({ key: 'BootScene' });
+  }
+
+  public create(): void {
+    const saveSystem = new SaveSystem();
+    const nowMs = Date.now();
+    const saveData = saveSystem.load(nowMs);
+
+    // Respect OS prefers-reduced-motion preference on first load
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      saveData.settings.reducedMotion = true;
+    }
+
+    // Apply cross-session offline recovery before persisting
+    const vitals = new PrincessVitalsSystem(saveData.vitals);
+    const offlineRecovery = vitals.applyOfflineRecovery(nowMs);
+    saveSystem.save(saveData);
+
+    const i18n = new I18nSystem(saveData.language, true);
+    const story = new StorySystem(saveData.narrative);
+    const spellLog = new SpellLogSystem(saveData.spellLog, saveData.insightBonusClaimed);
+    const audio = new ProceduralAudio(saveData.settings);
+
+    const worldCfg = getWorldConfig(saveData.currentWorldId);
+    if (story.isPermanentDeath()) {
+      audio.setMusicMode('wind_empty', 1.0, 0);
+    } else if (saveData.curseTriggered) {
+      audio.setMusicMode('cursed_minor', worldCfg.audio.tempoMultiplier, Math.max(0.2, worldCfg.audio.droneVolume));
+    } else {
+      audio.setMusicMode(worldCfg.audio.mode, worldCfg.audio.tempoMultiplier, worldCfg.audio.droneVolume);
+    }
+
+    // Generate all crisp pixel-art textures procedurally
+    ProceduralAssets.generateAll(this);
+
+    const services: GameRuntimeServices = {
+      saveSystem,
+      saveData,
+      i18n,
+      vitals,
+      story,
+      spellLog,
+      audio,
+      offlineRecovery
+    };
+
+    this.game.registry.set(REGISTRY_SERVICES_KEY, services);
+    this.scene.start('TitleScene');
+  }
+}

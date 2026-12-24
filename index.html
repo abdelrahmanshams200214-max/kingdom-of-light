@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#09090B" />
+    <title>مملكة النور | Kingdom of Light</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --kol-font-display: 'Cairo', system-ui, -apple-system, sans-serif;
+        --kol-font-body: 'IBM Plex Sans Arabic', 'Cairo', system-ui, sans-serif;
+        --kol-bg: #09090b;
+        --kol-surface: rgba(255, 241, 242, 0.9);
+        --kol-surface-dark: rgba(24, 24, 27, 0.92);
+        --kol-border: rgba(236, 72, 153, 0.35);
+        --kol-border-dark: rgba(180, 83, 9, 0.55);
+        --kol-text: #3f1d2e;
+        --kol-text-muted: #703b54;
+        --kol-text-dark: #f4f4f5;
+        --kol-text-dark-muted: #a1a1aa;
+        --kol-accent: #ec4899;
+        --kol-accent-2: #10b981;
+        --kol-gold: #f59e0b;
+        --kol-crimson: #be123c;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: radial-gradient(circle at 50% 25%, #1c1917 0%, #09090b 75%);
+        color: var(--kol-text);
+        font-family: var(--kol-font-body);
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      #app-shell {
+        width: 100%;
+        height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right)
+          env(safe-area-inset-bottom) env(safe-area-inset-left);
+      }
+
+      #stage-frame {
+        position: relative;
+        aspect-ratio: 9 / 16;
+        height: min(100dvh, calc(100vw * 16 / 9));
+        width: min(100vw, calc(100dvh * 9 / 16));
+        max-height: 100%;
+        max-width: 100%;
+        overflow: hidden;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+        background: #09090b;
+      }
+
+      #game-container {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      #game-container canvas {
+        display: block;
+        width: 100% !important;
+        height: 100% !important;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+      }
+
+      #ui-overlay {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: max(10px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+        z-index: 10;
+      }
+
+      #ui-overlay[data-theme='cursed'] {
+        color: var(--kol-text-dark);
+      }
+
+      .kol-interactive {
+        pointer-events: auto;
+      }
+
+      .kol-top-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .kol-icon-btn {
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0 12px;
+        border-radius: 10px;
+        border: 1.5px solid var(--kol-border);
+        background: var(--kol-surface);
+        color: var(--kol-text);
+        font-family: var(--kol-font-display);
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        box-shadow: 0 4px 12px rgba(63, 29, 46, 0.12);
+        transition: transform 0.12s ease, background-color 0.2s ease, border-color 0.2s ease;
+      }
+
+      #ui-overlay[data-theme='cursed'] .kol-icon-btn {
+        background: var(--kol-surface-dark);
+        border-color: var(--kol-border-dark);
+        color: var(--kol-text-dark);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      }
+
+      .kol-icon-btn:hover {
+        transform: translateY(-1px);
+      }
+
+      .kol-icon-btn:active {
+        transform: scale(0.96);
+      }
+
+      .kol-title-header {
+        text-align: center;
+        margin-top: 6px;
+      }
+
+      .kol-title-main {
+        margin: 0;
+        font-family: var(--kol-font-display);
+        font-size: clamp(22px, 5.5vh, 30px);
+        font-weight: 800;
+        line-height: 1.15;
+        letter-spacing: 0.01em;
+        color: #831843;
+        text-shadow: 0 2px 0 rgba(255, 255, 255, 0.85);
+      }
+
+      #ui-overlay[data-theme='cursed'] .kol-title-main {
+        color: #fef3c7;
+        text-shadow: 0 2px 12px rgba(190, 18, 60, 0.55);
+      }
+
+      .kol-title-sub {
+        margin: 4px 0 0;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--kol-text-muted);
+      }
+
+      #ui-overlay[data-theme='cursed'] .kol-title-sub {
+        color: var(--kol-text-dark-muted);
+      }
+
+      .kol-bottom-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+
+      .kol-speech-bubble {
+        padding: 9px 12px;
+        border-radius: 12px;
+        border: 1.5px solid var(--kol-border);
+        background: var(--kol-surface);
+        color: var(--kol-text);
+        font-size: 12.5px;
+        line-height: 1.5;
+        text-align: center;
+        box-shadow: 0 6px 18px rgba(63, 29, 46, 0.12);
+      }
+
+      #ui-overlay[data-theme='cursed'] .kol-speech-bubble {
+        background: var(--kol-surface-dark);
+        border-color: var(--kol-border-dark);
+        color: var(--kol-text-dark);
+      }
+
+      .kol-speech-bubble.kol-exhausted {
+        border-color: rgba(190, 18, 60, 0.6);
+      }
+
+      .kol-vitals-strip {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        padding: 7px 10px;
+        border-radius: 10px;
+        border: 1px solid var(--kol-border);
+        background: rgba(255, 255, 255, 0.82);
+        font-size: 10.5px;
+      }
+
+      #ui-overlay[data-theme='cursed'] .kol-vitals-strip {
+        background: rgba(24, 24, 27, 0.85);
+        border-color: rgba(180, 83, 9, 0.45);
+      }
+
+      .kol-vital-cell {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .kol-vital-head {
+        display: flex;
+        justify-content: space-between;
+        font-weight: 600;
+      }
+
+      .kol-vital-track {
+        width: 100%;
+        height: 6px;
+        border-radius: 999px;
+        background: rgba(63, 29, 46, 0.15);
+        overflow: hidden;
+      }
+
+      #ui-overlay[data-theme='cursed'] .kol-vital-track {
+        background: rgba(255, 255, 255, 0.14);
+      }
+
+      .kol-vital-fill {
+        height: 100%;
+        border-radius: 999px;
+        transition: width 0.25s ease;
+      }
+
+      .kol-fill-hp {
+        background: #10b981;
+      }
+
+      .kol-fill-mana {
+        background: #38bdf8;
+      }
+
+      .kol-fill-fatigue {
+        background: #f59e0b;
+      }
+
+      .kol-primary-btn {
+        width: 100%;
+        min-height: 48px;
+        padding: 10px 18px;
+        border-radius: 12px;
+        border: 2px solid #be185d;
+        background: linear-gradient(180deg, #f472b6 0%, #db2777 100%);
+        color: #ffffff;
+        font-family: var(--kol-font-display);
+        font-size: 16px;
+        font-weight: 800;
+        cursor: pointer;
+        box-shadow: 0 8px 20px rgba(219, 39, 119, 0.35);
+        transition: transform 0.12s ease, filter 0.15s ease;
+      }
+
+      #ui-overlay[data-theme='cursed'] .kol-primary-btn {
+        border-color: #b45309;
+        background: linear-gradient(180deg, #9f1239 0%, #7f1d1d 100%);
+        box-shadow: 0 8px 22px rgba(159, 18, 57, 0.45);
+      }
+
+      .kol-primary-btn:hover {
+        filter: brightness(1.06);
+        transform: translateY(-1px);
+      }
+
+      .kol-primary-btn:active {
+        transform: scale(0.98);
+      }
+
+      .kol-toast {
+        position: absolute;
+        left: 14px;
+        right: 14px;
+        bottom: calc(max(14px, env(safe-area-inset-bottom)) + 58px);
+        z-index: 20;
+        padding: 9px 12px;
+        border-radius: 10px;
+        background: rgba(24, 24, 27, 0.96);
+        border: 1.5px solid rgba(245, 158, 11, 0.7);
+        color: #fef3c7;
+        font-size: 12px;
+        text-align: center;
+        line-height: 1.45;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(8px);
+        transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+        pointer-events: none;
+      }
+
+      .kol-toast.is-visible {
+        opacity: 1;
+        visibility: visible;
+        transform: translateY(0);
+      }
+
+      @keyframes whisper-tremor {
+        0%,
+        100% {
+          transform: translate(0, 0);
+        }
+        25% {
+          transform: translate(-0.8px, 0.5px);
+        }
+        50% {
+          transform: translate(0.8px, -0.5px);
+        }
+        75% {
+          transform: translate(-0.5px, -0.6px);
+        }
+      }
+
+      .whisper-tremor {
+        animation: whisper-tremor 0.24s infinite;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .whisper-tremor {
+          animation: none;
+        }
+        .kol-icon-btn,
+        .kol-primary-btn,
+        .kol-toast,
+        .kol-vital-fill {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app-shell">
+      <div id="stage-frame">
+        <div id="game-container" aria-label="Kingdom of Light Game Canvas"></div>
+        <div id="ui-overlay" data-theme="innocent"></div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
