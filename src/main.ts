@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from './config/balance';
 import { BootScene, REGISTRY_SERVICES_KEY, type GameRuntimeServices } from './scenes/BootScene';
+import { Match3Scene } from './scenes/Match3Scene';
 import { TitleScene } from './scenes/TitleScene';
 
 const DPR_CAP = Math.min(window.devicePixelRatio || 1, 2);
@@ -24,7 +25,7 @@ const config: Phaser.Types.Core.GameConfig = {
     roundPixels: true,
     antialias: false
   },
-  scene: [BootScene, TitleScene]
+  scene: [BootScene, TitleScene, Match3Scene]
 };
 
 const game = new Phaser.Game(config);
@@ -34,6 +35,10 @@ function persistAndPause(): void {
   if (!services) return;
   services.saveSystem.touchSessionTimestamp(services.saveData, Date.now());
   services.audio.pauseForVisibility();
+  if (game.scene.isActive('Match3Scene')) {
+    const m3 = game.scene.getScene('Match3Scene') as Match3Scene | undefined;
+    m3?.pauseFromVisibility();
+  }
 }
 
 function resumeAudioIfVisible(): void {

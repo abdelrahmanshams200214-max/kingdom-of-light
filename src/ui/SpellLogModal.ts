@@ -1,0 +1,440 @@
+import { GRIMOIRE_RULES } from '../config/balance';
+import type { I18nSystem } from '../core/I18nSystem';
+import type { SpellLogSystem } from '../core/SpellLogSystem';
+import type { ElementType, GameSaveData, GrimoireRule } from '../types/gameTypes';
+
+export interface SettingsModalCallbacks {
+  onClose: () => void;
+  onToggleLanguage: () => void;
+  onToggleMuteSfx: () => void;
+  onToggleMuteMusic: () => void;
+  onToggleReducedMotion: () => void;
+  onJumpLevel: (levelId: string) => void;
+  onSimulate24h: () => void;
+  onToggleBloodDebug: () => void;
+  onResetSave: () => void;
+}
+
+const VALID_ELEMENTS: ReadonlySet<string> = new Set<ElementType>([
+  'SUN_CIRCLE',
+  'LEAF_DIAMOND',
+  'FROST_HEX',
+  'FLAME_TRIANGLE',
+  'SHADOW_CRESCENT',
+  'BLOOD_SIGIL'
+]);
+
+const SINGLE_TOKEN_ELEMENT: Record<string, { element: ElementType; badge: string }> = {
+  SUN_CIRCLE_5: { element: 'SUN_CIRCLE', badge: '×5' },
+  FROST_HEX_4: { element: 'FROST_HEX', badge: '×4' },
+  SHADOW_CRESCENT_3: { element: 'SHADOW_CRESCENT', badge: '×3' },
+  BLOOD_SIGIL_3: { element: 'BLOOD_SIGIL', badge: '×3' }
+};
+
+export class SpellLogModal {
+  private readonly host: HTMLElement;
+  private readonly i18n: I18nSystem;
+  private readonly spellLog: SpellLogSystem;
+  private readonly runeIcons: Record<ElementType, string>;
+
+  private backdropEl: HTMLDivElement | null = null;
+  private activeKind: 'none' | 'spell_log' | 'settings' = 'none';
+  private saveDataRef: GameSaveData | null = null;
+  private settingsCallbacks: SettingsModalCallbacks | null = null;
+  private onCloseSpellLog: (() => void) | null = null;
+  private resetConfirmPending = false;
+  private resetConfirmTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(
+    host: HTMLElement,
+    i18n: I18nSystem,
+    spellLog: SpellLogSystem,
+    runeIcons: Record<ElementType, string>
+  ) {
+    this.host = host;
+    this.i18n = i18n;
+    this.spellLog = spellLog;
+    this.runeIcons = runeIcons;
+  }
+
+  public isOpen(): boolean {
+    return this.activeKind !== 'none';
+  }
+
+  public openSpellLog(onClose: () => void): void {
+    this.close();
+    this.activeKind = 'spell_log';
+    this.onCloseSpellLog = onClose;
+    this.renderSpellLog();
+  }
+
+  public openSettings(saveData: GameSaveData, callbacks: SettingsModalCallbacks): void {
+    this.close();
+    this.activeKind = 'settings';
+    this.saveDataRef = saveData;
+    this.settingsCallbacks = callbacks;
+    this.resetConfirmPending = false;
+    this.renderSettings();
+  }
+
+  public refresh(): void {
+    if (this.activeKind === 'spell_log') {
+      this.renderSpellLog();
+    } else if (this.activeKind === 'settings') {
+      this.renderSettings();
+    }
+  }
+
+  public close(): void {
+    if (this.resetConfirmTimer !== null) {
+      clearTimeout(this.resetConfirmTimer);
+      this.resetConfirmTimer = null;
+    }
+    this.resetConfirmPending = false;
+    this.backdropEl?.remove();
+    this.backdropEl = null;
+    this.activeKind = 'none';
+  }
+
+  private renderSpellLog(): void {
+    this.backdropEl?.remove();
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'spell-log-modal';
+    backdrop.className = 'kol-modal-backdrop';
+    this.backdropEl = backdrop;
+
+    const card = document.createElement('div');
+    card.className = 'kol-modal-card';
+
+    const header = document.createElement('div');
+    header.className = 'kol-modal-header';
+
+    const title = document.createElement('h2');
+    title.className = 'kol-modal-title kol-tabular';
+    title.textContent = `${this.i18n.label('spellLogBtn')} (${this.spellLog.getDiscoveredCount()}/${this.spellLog.getTotalRulesCount()})`;
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.id = 'btn-close-spell-log';
+    closeBtn.className = 'kol-modal-close';
+    closeBtn.textContent = '✕';
+    closeBtn.setAttribute('aria-label', this.i18n.label('close'));
+    closeBtn.addEventListener('click', () => {
+      const cb = this.onCloseSpellLog;
+      this.close();
+      cb?.();
+    });
+
+    header.append(title, closeBtn);
+
+    const body = document.createElement('div');
+    body.className = 'kol-modal-body';
+
+    if (this.spellLog.getDiscoveredCount() === 0) {
+      const emptyNote = document.createElement('p');
+      emptyNote.className = 'kol-spell-note';
+      emptyNote.textContent = this.i18n.label('spellLogEmpty');
+      body.append(emptyNote);
+    }
+
+    // Group rules strictly into the 4 chapters — undiscovered rules stay silent "؟؟؟"
+    const chapters = new Map<string, { label: string; rules: GrimoireRule[] }>();
+    for (const rule of GRIMOIRE_RULES) {
+      const key = rule.chapter.en;
+      if (!chapters.has(key)) {
+        chapters.set(key, { label: this.i18n.t(rule.chapter), rules: [] });
+      }
+      chapters.get(key)!.rules.push(rule);
+    }
+
+    for (const chapter of chapters.values()) {
+      const block = document.createElement('div');
+      block.className = 'kol-chapter-block';
+
+      const chTitle = document.createElement('div');
+      chTitle.className = 'kol-chapter-title';
+      chTitle.textContent = chapter.label;
+      block.append(chTitle);
+
+      for (const rule of chapter.rules) {
+        const entry = this.spellLog.getEntry(rule.ruleId);
+        const row = document.createElement('div');
+        row.className = `kol-spell-row${entry ? '' : ' is-locked'}`;
+
+        if (!entry) {
+          // Strict Zero-Tutorial Discovery: show ONLY silent "؟؟؟" without revealing formula or hint!
+          const head = document.createElement('div');
+          head.className = 'kol-spell-head';
+          head.textContent = '؟؟؟';
+          row.append(head);
+        } else {
+          const head = document.createElement('div');
+          head.className = 'kol-spell-head';
+
+          const left = document.createElement('div');
+          left.className = 'kol-spell-formula';
+          left.innerHTML = this.renderFormulaHtml(rule.formula);
+
+          const titleSpan = document.createElement('span');
+          titleSpan.textContent = this.i18n.t(rule.title);
+
+          const countSpan = document.createElement('span');
+          countSpan.className = 'kol-tabular';
+          countSpan.style.color = '#fbbf24';
+          countSpan.textContent = `×${entry.count}`;
+
+          head.append(left, titleSpan, countSpan);
+
+          const note = document.createElement('p');
+          note.className = 'kol-spell-note';
+          note.textContent = `«${this.i18n.t(rule.princessNote)}»`;
+
+          row.append(head, note);
+        }
+
+        block.append(row);
+      }
+
+      body.append(block);
+    }
+
+    card.append(header, body);
+    backdrop.append(card);
+    this.host.append(backdrop);
+  }
+
+  private renderSettings(): void {
+    this.backdropEl?.remove();
+    const saveData = this.saveDataRef;
+    const cb = this.settingsCallbacks;
+    if (!saveData || !cb) return;
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'settings-modal';
+    backdrop.className = 'kol-modal-backdrop';
+    this.backdropEl = backdrop;
+
+    const card = document.createElement('div');
+    card.className = 'kol-modal-card';
+
+    const header = document.createElement('div');
+    header.className = 'kol-modal-header';
+
+    const title = document.createElement('h2');
+    title.className = 'kol-modal-title';
+    title.textContent = this.i18n.t({
+      ar: 'الإعدادات ومختبر النسخة الخشنة',
+      en: 'Settings & Prototype Lab'
+    });
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.id = 'btn-close-settings';
+    closeBtn.className = 'kol-modal-close';
+    closeBtn.textContent = '✕';
+    closeBtn.setAttribute('aria-label', this.i18n.label('close'));
+    closeBtn.addEventListener('click', () => {
+      this.close();
+      cb.onClose();
+    });
+
+    header.append(title, closeBtn);
+
+    const body = document.createElement('div');
+    body.className = 'kol-modal-body';
+
+    // Section 1: Preferences (Language, SFX, Music, Reduced Motion)
+    const prefsGroup = document.createElement('div');
+    prefsGroup.className = 'kol-settings-group';
+
+    const makeToggleBtn = (id: string, text: string, active: boolean, onClick: () => void) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = id;
+      btn.className = `kol-action-btn${active ? ' is-active' : ''}`;
+      btn.textContent = text;
+      btn.addEventListener('click', onClick);
+      return btn;
+    };
+
+    const row1 = document.createElement('div');
+    row1.className = 'kol-settings-row';
+    const langBtn = makeToggleBtn(
+      'btn-settings-lang',
+      this.i18n.t({ ar: 'اللغة: العربية (تبديل إلى EN)', en: 'Language: English (Switch to عربي)' }),
+      false,
+      () => {
+        cb.onToggleLanguage();
+        this.refresh();
+      }
+    );
+    langBtn.style.flex = '1';
+    row1.append(langBtn);
+
+    const row2 = document.createElement('div');
+    row2.className = 'kol-settings-row';
+    const sfxBtn = makeToggleBtn(
+      'btn-settings-sfx',
+      this.i18n.t({
+        ar: saveData.settings.mutedSfx ? 'المؤثرات: صامت' : 'المؤثرات: مفعل',
+        en: saveData.settings.mutedSfx ? 'SFX: Muted' : 'SFX: On'
+      }),
+      !saveData.settings.mutedSfx,
+      () => {
+        cb.onToggleMuteSfx();
+        this.refresh();
+      }
+    );
+    sfxBtn.style.flex = '1';
+
+    const musicBtn = makeToggleBtn(
+      'btn-settings-music',
+      this.i18n.t({
+        ar: saveData.settings.mutedMusic ? 'الموسيقى: صامت' : 'الموسيقى: مفعل',
+        en: saveData.settings.mutedMusic ? 'Music: Muted' : 'Music: On'
+      }),
+      !saveData.settings.mutedMusic,
+      () => {
+        cb.onToggleMuteMusic();
+        this.refresh();
+      }
+    );
+    musicBtn.style.flex = '1';
+    row2.append(sfxBtn, musicBtn);
+
+    const motionBtn = makeToggleBtn(
+      'btn-settings-motion',
+      this.i18n.t({
+        ar: saveData.settings.reducedMotion ? 'تقليل الحركة: مفعل' : 'تقليل الحركة: متوقف',
+        en: saveData.settings.reducedMotion ? 'Reduced Motion: On' : 'Reduced Motion: Off'
+      }),
+      saveData.settings.reducedMotion,
+      () => {
+        cb.onToggleReducedMotion();
+        this.refresh();
+      }
+    );
+
+    prefsGroup.append(row1, row2, motionBtn);
+
+    // Section 2: Quick Jump to W1 Levels (w1_l1 .. w1_l5)
+    const jumpBlock = document.createElement('div');
+    jumpBlock.className = 'kol-chapter-block';
+    const jumpTitle = document.createElement('div');
+    jumpTitle.className = 'kol-chapter-title';
+    jumpTitle.textContent = this.i18n.t({
+      ar: 'القفز السريع لمراحل الفصل الأول',
+      en: 'Quick Stage Jump (Chapter 1)'
+    });
+    const pills = document.createElement('div');
+    pills.className = 'kol-level-pills';
+    for (const lvl of ['w1_l1', 'w1_l2', 'w1_l3', 'w1_l4', 'w1_l5']) {
+      const btn = makeToggleBtn(
+        `btn-jump-${lvl}`,
+        lvl.replace('w1_', '').toUpperCase(),
+        saveData.currentLevelId === lvl,
+        () => {
+          this.close();
+          cb.onJumpLevel(lvl);
+        }
+      );
+      btn.style.padding = '6px 4px';
+      pills.append(btn);
+    }
+    jumpBlock.append(jumpTitle, pills);
+
+    // Section 3: Rough Prototype Lab (+24h & BLOOD_SIGIL & 2-click Reset)
+    const labBlock = document.createElement('div');
+    labBlock.className = 'kol-chapter-block';
+    const labTitle = document.createElement('div');
+    labTitle.className = 'kol-chapter-title';
+    labTitle.textContent = this.i18n.t({
+      ar: 'مختبر التجربة النفسية',
+      en: 'Psychological Sandbox Controls'
+    });
+
+    const sim24Btn = makeToggleBtn(
+      'btn-sim-24h',
+      this.i18n.t({
+        ar: 'محاكاة مرور 24 ساعة (+24h)',
+        en: 'Simulate +24h Offline'
+      }),
+      false,
+      () => {
+        this.close();
+        cb.onSimulate24h();
+      }
+    );
+
+    const bloodBtn = makeToggleBtn(
+      'btn-toggle-blood',
+      this.i18n.t({
+        ar: saveData.bloodDebugEnabled
+          ? 'الختم القرمزي (BLOOD_SIGIL): مفعل ✓'
+          : 'تفعيل الختم القرمزي (BLOOD_SIGIL)',
+        en: saveData.bloodDebugEnabled
+          ? 'Crimson Seal (BLOOD_SIGIL): ON ✓'
+          : 'Enable Crimson Seal (BLOOD_SIGIL)'
+      }),
+      saveData.bloodDebugEnabled,
+      () => {
+        cb.onToggleBloodDebug();
+        this.refresh();
+      }
+    );
+
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.id = 'btn-reset-save';
+    resetBtn.className = 'kol-action-btn is-danger';
+    resetBtn.textContent = this.resetConfirmPending
+      ? this.i18n.t({
+          ar: 'اضغط مجدداً لتأكيد تصفير الحفظ!',
+          en: 'Click again to confirm full reset!'
+        })
+      : this.i18n.t({
+          ar: 'بدء جلسة جديدة (Reset Save)',
+          en: 'Start Fresh Session (Reset Save)'
+        });
+    resetBtn.addEventListener('click', () => {
+      if (!this.resetConfirmPending) {
+        this.resetConfirmPending = true;
+        this.refresh();
+        if (this.resetConfirmTimer !== null) clearTimeout(this.resetConfirmTimer);
+        this.resetConfirmTimer = setTimeout(() => {
+          this.resetConfirmPending = false;
+          if (this.activeKind === 'settings') this.refresh();
+        }, 4000);
+        return;
+      }
+      this.close();
+      cb.onResetSave();
+    });
+
+    labBlock.append(labTitle, sim24Btn, bloodBtn, resetBtn);
+    body.append(prefsGroup, jumpBlock, labBlock);
+    card.append(header, body);
+    backdrop.append(card);
+    this.host.append(backdrop);
+  }
+
+  private renderFormulaHtml(formula: string[]): string {
+    if (formula.length === 2 && VALID_ELEMENTS.has(formula[0]) && VALID_ELEMENTS.has(formula[1])) {
+      const a = formula[0] as ElementType;
+      const b = formula[1] as ElementType;
+      return `<img src="${this.runeIcons[a]}" alt="${a}" /><span>+</span><img src="${this.runeIcons[b]}" alt="${b}" />`;
+    }
+    if (formula.length === 1) {
+      const token = formula[0];
+      if (token === 'SEQ_LEAF_THEN_SUN') {
+        return `<img src="${this.runeIcons.LEAF_DIAMOND}" alt="LEAF" /><span>→</span><img src="${this.runeIcons.SUN_CIRCLE}" alt="SUN" />`;
+      }
+      const single = SINGLE_TOKEN_ELEMENT[token];
+      if (single) {
+        return `<img src="${this.runeIcons[single.element]}" alt="${single.element}" /><span>${single.badge}</span>`;
+      }
+    }
+    return `<span>${formula.join(' + ')}</span>`;
+  }
+}

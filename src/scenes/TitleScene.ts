@@ -385,17 +385,7 @@ export class TitleScene extends Phaser.Scene {
     this.services.audio.unlock();
     this.services.audio.playUiClick();
     this.services.audio.startMusic();
-
-    if (this.toastEl) {
-      this.toastEl.textContent = this.services.i18n.t(START_PHASE3_NOTICE);
-      this.toastEl.classList.add('is-visible');
-      if (this.toastTimeout !== null) {
-        clearTimeout(this.toastTimeout);
-      }
-      this.toastTimeout = setTimeout(() => {
-        this.toastEl?.classList.remove('is-visible');
-      }, 4000);
-    }
+    this.scene.start('Match3Scene', { levelId: this.services.saveData.currentLevelId });
   };
 
   private cleanup(): void {

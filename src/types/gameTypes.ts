@@ -27,6 +27,16 @@ export type BoardPhase =
   | 'SHUFFLING'
   | 'WIN_LOSS_CHECK';
 
+export type Match3OverlayMode =
+  | 'none'
+  | 'paused'
+  | 'spell_log'
+  | 'settings'
+  | 'story'
+  | 'level_complete'
+  | 'stage_collapse'
+  | 'game_over_silent';
+
 export type ElementType =
   | 'SUN_CIRCLE'
   | 'LEAF_DIAMOND'
@@ -201,10 +211,15 @@ export interface WorldAudioConfig {
 }
 
 export interface LevelGoal {
-  kind: string;
+  kind: 'score' | 'collect_element' | 'break_question_box' | 'clear_obstacle' | string;
   target: number;
   element?: ElementType;
+  obstacle?: ObstacleType;
 }
+
+export type LevelObstacleEntry =
+  | { row: number; col: number; type: ObstacleType }
+  | { type: ObstacleType; cells: Array<[number, number]> };
 
 export interface StoryChoiceOption {
   id: string;
@@ -224,13 +239,13 @@ export interface LevelConfig {
   questionBoxPos?: { row: number; col: number };
   questionBoxHitsRequired?: number;
   goals?: LevelGoal[];
-  obstacles?: Array<{ row: number; col: number; type: ObstacleType }>;
+  obstacles?: LevelObstacleEntry[];
   miniGameType?: MiniGameType;
   storyIntroLine?: LocalizedText;
   storyWinLine?: LocalizedText;
   params?: Record<string, unknown>;
-  storyTriggerBefore?: string;
-  storyTriggerAfter?: string;
+  storyTriggerBefore?: string | null;
+  storyTriggerAfter?: string | null;
   knowledgeReward?: number;
   choices?: StoryChoiceOption[];
 }
@@ -250,6 +265,7 @@ export interface StoryDialogue {
   speaker: LocalizedText;
   portrait: PortraitKey;
   whisper?: boolean;
+  isWhisper?: boolean;
   lines: LocalizedText[];
 }
 
