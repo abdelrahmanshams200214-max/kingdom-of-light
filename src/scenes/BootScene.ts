@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { ProceduralAudio } from '../audio/ProceduralAudio';
 import { getWorldConfig } from '../config/balance';
 import { I18nSystem } from '../core/I18nSystem';
+import { OtaUpdaterController } from '../core/OtaUpdater';
 import { PrincessVitalsSystem, type OfflineRecoveryResult } from '../core/PrincessVitalsSystem';
 import { SaveSystem } from '../core/SaveSystem';
 import { SpellLogSystem } from '../core/SpellLogSystem';
@@ -17,6 +18,7 @@ export interface GameRuntimeServices {
   story: StorySystem;
   spellLog: SpellLogSystem;
   audio: ProceduralAudio;
+  otaUpdater: OtaUpdaterController;
   offlineRecovery: OfflineRecoveryResult;
 }
 
@@ -28,6 +30,11 @@ export class BootScene extends Phaser.Scene {
   }
 
   public create(): void {
+    const existing = this.game.registry.get(REGISTRY_SERVICES_KEY) as GameRuntimeServices | undefined;
+    const otaUpdater = existing?.otaUpdater ?? new OtaUpdaterController();
+    // Mandatory Capgo rollback protection: confirm JS bundle started cleanly on native launches
+    otaUpdater.notifyReadyOnNativeLaunch();
+
     const saveSystem = new SaveSystem();
     const nowMs = Date.now();
     const saveData = saveSystem.load(nowMs);
@@ -76,6 +83,7 @@ export class BootScene extends Phaser.Scene {
       story,
       spellLog,
       audio,
+      otaUpdater,
       offlineRecovery
     };
 

@@ -1,6 +1,22 @@
 node_modules/
 dist/
+dist-ota/
 .vite/
 *.log
 .DS_Store
 Thumbs.db
+
+# Android Signing Keys & Secrets (NEVER commit!)
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.local
+.env.*.local
+
+# Android local / Gradle build caches
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/

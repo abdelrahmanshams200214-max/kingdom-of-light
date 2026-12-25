@@ -135,6 +135,9 @@ export class TitleScene extends Phaser.Scene {
     });
     this.refreshLocalizedTexts();
 
+    // Non-blocking OTA check (native Android only; silent no-op on web)
+    void this.services.otaUpdater.checkAndStageUpdate(this.services.i18n);
+
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.cleanup, this);
   }

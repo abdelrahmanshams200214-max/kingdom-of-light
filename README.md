@@ -42,7 +42,23 @@ npm run build
 
 # 6. معاينة نسخة الإنتاج محلياً قبل النشر
 npm run preview
+
+# 7. مزامنة أصول الويب مع مشروع Android (Capacitor)
+npm run cap:sync
+
+# 8. تجهيز حزمة التحديث الهوائي (dist-ota/ota/ + dist/ota/)
+npm run ota:pack
 ```
+
+---
+
+## الإطلاق على GitHub Pages وبناء Android APK والتحديث الهوائي (OTA)
+
+المشروع مجهّز بالكامل بمسارَي **GitHub Actions** مجانيين:
+- **`.github/workflows/deploy-web-and-ota.yml`:** ينشر اللعبة تلقائياً على **GitHub Pages** مع ملفات الـ OTA (`/ota/latest.json` و`/ota/bundle-<version>.zip` بـ `SHA-256`).
+- **`.github/workflows/build-android-apk.yml`:** يبني ملف **`kingdom-of-light.apk`** في السحابة باستخدام **JDK 21** و**Capacitor** (نسخة `Debug` فوراً، أو `Release` موقّعة عند إضافة أسرار التوقيع).
+
+اقرأ الدليل التفصيلي خطوة بخطوة في **[docs/RELEASE_AND_OTA_GUIDE.md](docs/RELEASE_AND_OTA_GUIDE.md)**.
 
 ---
 
