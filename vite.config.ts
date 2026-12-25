@@ -8,6 +8,14 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
-    sourcemap: false
+    sourcemap: false,
+    chunkSizeWarningLimit: 1600,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          phaser: ['phaser']
+        }
+      }
+    }
   }
 });

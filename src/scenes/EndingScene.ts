@@ -178,6 +178,10 @@ export class EndingScene extends Phaser.Scene {
     langBtn.id = 'btn-lang-toggle';
     langBtn.className = 'kol-icon-btn kol-interactive';
     langBtn.textContent = i18n.label('langToggle');
+    langBtn.setAttribute(
+      'aria-label',
+      i18n.t({ ar: 'تبديل اللغة إلى الإنجليزية', en: 'Switch Language to Arabic' })
+    );
     langBtn.addEventListener('click', () => {
       this.services.audio.unlock();
       this.services.audio.playUiClick();

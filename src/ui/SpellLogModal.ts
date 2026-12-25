@@ -1,4 +1,5 @@
 import { GRIMOIRE_RULES } from '../config/balance';
+import { isRuntimeDevLabEnabled } from '../config/runtimeFlags';
 import type { I18nSystem } from '../core/I18nSystem';
 import type { SpellLogSystem } from '../core/SpellLogSystem';
 import type { ElementType, EndingId, GameSaveData, GrimoireRule } from '../types/gameTypes';
@@ -226,12 +227,19 @@ export class SpellLogModal {
     const header = document.createElement('div');
     header.className = 'kol-modal-header';
 
+    const devEnabled = isRuntimeDevLabEnabled();
+
     const title = document.createElement('h2');
     title.className = 'kol-modal-title';
-    title.textContent = this.i18n.t({
-      ar: 'الإعدادات ومختبر النسخة الخشنة',
-      en: 'Settings & Prototype Lab'
-    });
+    title.textContent = devEnabled
+      ? this.i18n.t({
+          ar: 'الإعدادات ومختبر التطوير (Dev)',
+          en: 'Settings & Dev Lab'
+        })
+      : this.i18n.t({
+          ar: 'الإعدادات',
+          en: 'Settings'
+        });
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
@@ -317,11 +325,54 @@ export class SpellLogModal {
       saveData.settings.reducedMotion,
       () => {
         cb.onToggleReducedMotion();
+        if (typeof document !== 'undefined') {
+          document.documentElement.dataset.reducedMotion = saveData.settings.reducedMotion
+            ? 'true'
+            : 'false';
+        }
         this.refresh();
       }
     );
 
-    prefsGroup.append(row1, row2, motionBtn);
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.id = 'btn-reset-save';
+    resetBtn.className = 'kol-action-btn is-danger';
+    resetBtn.textContent = this.resetConfirmPending
+      ? this.i18n.t({
+          ar: 'اضغط مجدداً لتأكيد تصفير الحفظ!',
+          en: 'Click again to confirm full reset!'
+        })
+      : this.i18n.t({
+          ar: 'بدء جلسة جديدة (Reset Save)',
+          en: 'Start Fresh Session (Reset Save)'
+        });
+    resetBtn.addEventListener('click', () => {
+      if (!this.resetConfirmPending) {
+        this.resetConfirmPending = true;
+        this.refresh();
+        if (this.resetConfirmTimer !== null) clearTimeout(this.resetConfirmTimer);
+        this.resetConfirmTimer = setTimeout(() => {
+          this.resetConfirmPending = false;
+          if (this.activeKind === 'settings') this.refresh();
+        }, 4000);
+        return;
+      }
+      this.close();
+      cb.onResetSave();
+    });
+
+    prefsGroup.append(row1, row2, motionBtn, resetBtn);
+    body.append(prefsGroup);
+
+    if (!devEnabled) {
+      card.append(header, body);
+      backdrop.append(card);
+      this.host.append(backdrop);
+      return;
+    }
+
+    // --- DEV LAB SECTIONS (Hidden in production unless ?dev=1 or Vite dev) ---
 
     // Section 2: Quick Jump to W1 Levels (w1_l1 .. w1_l5)
     const jumpBlock = document.createElement('div');
@@ -349,7 +400,7 @@ export class SpellLogModal {
     }
     jumpBlock.append(jumpTitle, pills);
 
-    // Section 3: Rough Prototype Lab (+24h & BLOOD_SIGIL & 2-click Reset)
+    // Section 3: Rough Prototype Lab (+24h & BLOOD_SIGIL)
     const labBlock = document.createElement('div');
     labBlock.className = 'kol-chapter-block';
     const labTitle = document.createElement('div');
@@ -389,35 +440,7 @@ export class SpellLogModal {
       }
     );
 
-    const resetBtn = document.createElement('button');
-    resetBtn.type = 'button';
-    resetBtn.id = 'btn-reset-save';
-    resetBtn.className = 'kol-action-btn is-danger';
-    resetBtn.textContent = this.resetConfirmPending
-      ? this.i18n.t({
-          ar: 'اضغط مجدداً لتأكيد تصفير الحفظ!',
-          en: 'Click again to confirm full reset!'
-        })
-      : this.i18n.t({
-          ar: 'بدء جلسة جديدة (Reset Save)',
-          en: 'Start Fresh Session (Reset Save)'
-        });
-    resetBtn.addEventListener('click', () => {
-      if (!this.resetConfirmPending) {
-        this.resetConfirmPending = true;
-        this.refresh();
-        if (this.resetConfirmTimer !== null) clearTimeout(this.resetConfirmTimer);
-        this.resetConfirmTimer = setTimeout(() => {
-          this.resetConfirmPending = false;
-          if (this.activeKind === 'settings') this.refresh();
-        }, 4000);
-        return;
-      }
-      this.close();
-      cb.onResetSave();
-    });
-
-    labBlock.append(labTitle, sim24Btn, bloodBtn, resetBtn);
+    labBlock.append(labTitle, sim24Btn, bloodBtn);
 
     // Section 4: Collapsible Hidden Narrative Counters (Dev Tester Only)
     const devDetails = document.createElement('details');
@@ -640,7 +663,7 @@ export class SpellLogModal {
       endingsGrid
     );
 
-    body.append(prefsGroup, jumpBlock, labBlock, devDetails);
+    body.append(jumpBlock, labBlock, devDetails);
     card.append(header, body);
     backdrop.append(card);
     this.host.append(backdrop);

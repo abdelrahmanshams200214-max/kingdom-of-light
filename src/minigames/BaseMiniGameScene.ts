@@ -420,6 +420,10 @@ export abstract class BaseMiniGameScene extends Phaser.Scene {
     const { i18n } = this.services;
     if (this.langBtn) {
       this.langBtn.textContent = i18n.label('langToggle');
+      this.langBtn.setAttribute(
+        'aria-label',
+        i18n.t({ ar: 'تبديل اللغة إلى الإنجليزية', en: 'Switch Language to Arabic' })
+      );
     }
     if (this.retryBtn) {
       this.retryBtn.setAttribute('aria-label', i18n.label('retry'));

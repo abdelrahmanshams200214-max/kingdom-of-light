@@ -260,6 +260,10 @@ export class HudOverlay {
     if (this.elixirBtn) {
       this.elixirBtn.textContent = `🧪 ${this.i18n.label('elixirBtn')} ×${v.elixirs}`;
       this.elixirBtn.disabled = v.elixirs <= 0 || snapshot.isSilentRuin || isSilentEternal;
+      this.elixirBtn.setAttribute(
+        'aria-label',
+        this.i18n.t({ ar: 'استخدام إكسير الطاقة', en: 'Use Energy Elixir' })
+      );
     }
     if (this.spellLogBtn) {
       this.spellLogBtn.textContent = `📖 ${snapshot.discoveredSpellsCount}/${snapshot.totalSpellsCount}`;
@@ -267,9 +271,19 @@ export class HudOverlay {
     }
     if (this.langBtn) {
       this.langBtn.textContent = this.i18n.label('langToggle');
+      this.langBtn.setAttribute(
+        'aria-label',
+        this.i18n.t({ ar: 'تبديل اللغة إلى الإنجليزية', en: 'Switch Language to Arabic' })
+      );
     }
     if (this.muteBtn) {
       this.muteBtn.textContent = snapshot.muted ? '🔇' : '🔊';
+      this.muteBtn.setAttribute(
+        'aria-label',
+        snapshot.muted
+          ? this.i18n.t({ ar: 'تفعيل الصوت', en: 'Unmute Audio' })
+          : this.i18n.t({ ar: 'كتم الصوت', en: 'Mute Audio' })
+      );
     }
     if (this.settingsBtn) {
       this.settingsBtn.textContent = '⚙';

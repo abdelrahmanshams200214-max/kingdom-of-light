@@ -40,6 +40,11 @@ export class BootScene extends Phaser.Scene {
     ) {
       saveData.settings.reducedMotion = true;
     }
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.reducedMotion = saveData.settings.reducedMotion
+        ? 'true'
+        : 'false';
+    }
 
     // Apply cross-session offline recovery before persisting
     const vitals = new PrincessVitalsSystem(saveData.vitals);

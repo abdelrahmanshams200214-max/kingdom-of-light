@@ -168,11 +168,14 @@ export class WorldMapScene extends Phaser.Scene {
 
     const topBar = document.createElement('div');
     topBar.className = 'kol-top-bar';
+    topBar.style.gap = '5px';
 
     const titleBtn = document.createElement('button');
     titleBtn.type = 'button';
     titleBtn.id = 'btn-wmap-title';
     titleBtn.className = 'kol-icon-btn kol-interactive';
+    titleBtn.style.padding = '0';
+    titleBtn.style.flex = '0 0 44px';
     titleBtn.textContent = '⌂';
     titleBtn.setAttribute('aria-label', i18n.t({ ar: 'شاشة العنوان', en: 'Title Screen' }));
     titleBtn.addEventListener('click', () => {
@@ -183,16 +186,23 @@ export class WorldMapScene extends Phaser.Scene {
     const heading = document.createElement('div');
     heading.className = 'kol-stat-pill';
     heading.style.flex = '1';
+    heading.style.minWidth = '0';
     heading.style.minHeight = '44px';
     heading.style.justifyContent = 'center';
-    heading.style.fontSize = '13px';
+    heading.style.fontSize = '11.5px';
+    heading.style.overflow = 'hidden';
+    heading.style.textOverflow = 'ellipsis';
     heading.textContent = i18n.t({ ar: 'خريطة العوالم الأربعة', en: 'World Map (4 Chapters)' });
 
     const logBtn = document.createElement('button');
     logBtn.type = 'button';
     logBtn.id = 'btn-spell-log';
     logBtn.className = 'kol-icon-btn kol-interactive kol-tabular';
+    logBtn.style.padding = '0 7px';
+    logBtn.style.fontSize = '11.5px';
+    logBtn.style.whiteSpace = 'nowrap';
     logBtn.textContent = `📖 ${spellLog.getDiscoveredCount()}/${spellLog.getTotalRulesCount()}`;
+    logBtn.setAttribute('aria-label', i18n.label('spellLogBtn'));
     logBtn.addEventListener('click', () => {
       this.services.audio.unlock();
       this.services.audio.playUiClick();
@@ -203,14 +213,23 @@ export class WorldMapScene extends Phaser.Scene {
     langBtn.type = 'button';
     langBtn.id = 'btn-lang-toggle';
     langBtn.className = 'kol-icon-btn kol-interactive';
+    langBtn.style.padding = '0 7px';
+    langBtn.style.fontSize = '11.5px';
     langBtn.textContent = i18n.label('langToggle');
+    langBtn.setAttribute(
+      'aria-label',
+      i18n.t({ ar: 'تبديل اللغة إلى الإنجليزية', en: 'Switch Language to Arabic' })
+    );
     langBtn.addEventListener('click', this.onToggleLanguage);
 
     const settingsBtn = document.createElement('button');
     settingsBtn.type = 'button';
     settingsBtn.id = 'btn-settings';
     settingsBtn.className = 'kol-icon-btn kol-interactive';
+    settingsBtn.style.padding = '0';
+    settingsBtn.style.flex = '0 0 44px';
     settingsBtn.textContent = '⚙';
+    settingsBtn.setAttribute('aria-label', i18n.t({ ar: 'الإعدادات', en: 'Settings' }));
     settingsBtn.addEventListener('click', this.onOpenSettings);
 
     topBar.append(titleBtn, heading, logBtn, langBtn, settingsBtn);
