@@ -1,5 +1,12 @@
+import '@fontsource/cairo/700.css';
+import '@fontsource/cairo/800.css';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/500.css';
+import '@fontsource/ibm-plex-sans-arabic/600.css';
+import '@fontsource/ibm-plex-sans-arabic/700.css';
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from './config/balance';
+import { installNativeBackButtonHandler } from './core/BackButtonHandler';
 import type { BaseMiniGameScene } from './minigames/BaseMiniGameScene';
 import { DigPathScene } from './minigames/DigPathScene';
 import { MirrorTrapScene } from './minigames/MirrorTrapScene';
@@ -53,6 +60,7 @@ const config: Phaser.Types.Core.GameConfig = {
 };
 
 const game = new Phaser.Game(config);
+installNativeBackButtonHandler(game);
 
 function persistAndPause(): void {
   const services = game.registry.get(REGISTRY_SERVICES_KEY) as GameRuntimeServices | undefined;

@@ -9,7 +9,7 @@ const config: CapacitorConfig = {
   },
   plugins: {
     CapacitorUpdater: {
-      autoUpdate: 'off',
+      autoUpdate: false,
       resetWhenUpdate: true,
       autoDeleteFailed: true,
       autoDeletePrevious: true,

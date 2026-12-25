@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ProceduralAudio } from '../audio/ProceduralAudio';
-import { getWorldConfig } from '../config/balance';
+import { getWorldConfig, REGISTRY_SERVICES_KEY } from '../config/balance';
 import { I18nSystem } from '../core/I18nSystem';
 import { OtaUpdaterController } from '../core/OtaUpdater';
 import { PrincessVitalsSystem, type OfflineRecoveryResult } from '../core/PrincessVitalsSystem';
@@ -22,7 +22,7 @@ export interface GameRuntimeServices {
   offlineRecovery: OfflineRecoveryResult;
 }
 
-export const REGISTRY_SERVICES_KEY = 'kol_services';
+export { REGISTRY_SERVICES_KEY };
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -36,11 +36,13 @@ export class BootScene extends Phaser.Scene {
     otaUpdater.notifyReadyOnNativeLaunch();
 
     const saveSystem = new SaveSystem();
+    const hadExistingSave = saveSystem.hasExistingSave();
     const nowMs = Date.now();
     const saveData = saveSystem.load(nowMs);
 
-    // Respect OS prefers-reduced-motion preference on first load
+    // Respect OS prefers-reduced-motion ONLY on first launch (when no user save existed yet)
     if (
+      !hadExistingSave &&
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -61,7 +63,12 @@ export class BootScene extends Phaser.Scene {
     const i18n = new I18nSystem(saveData.language, true);
     const story = new StorySystem(saveData.narrative);
     const spellLog = new SpellLogSystem(saveData.spellLog, saveData.insightBonusClaimed);
-    const audio = new ProceduralAudio(saveData.settings);
+
+    // Reuse existing AudioContext across Reset Save / BootScene restarts to avoid hitting WebView limits
+    const audio = existing?.audio ?? new ProceduralAudio(saveData.settings);
+    audio.stopAll();
+    audio.setMuteSfx(saveData.settings.mutedSfx);
+    audio.setMuteMusic(saveData.settings.mutedMusic);
 
     const worldCfg = getWorldConfig(saveData.currentWorldId);
     if (story.isPermanentDeath()) {

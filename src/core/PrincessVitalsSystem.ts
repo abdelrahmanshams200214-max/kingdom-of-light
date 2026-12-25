@@ -9,12 +9,19 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+export const MAX_OFFLINE_RECOVERY_HOURS = 48;
+
+export interface OfflineRecoveryOptions {
+  bypassClockGuard?: boolean;
+}
+
 export interface OfflineRecoveryResult {
   deltaHours: number;
   hpRecovered: number;
   manaRecovered: number;
   fatigueRelieved: number;
   isStillExhaustedNextDay: boolean;
+  clockRollbackDetected?: boolean;
 }
 
 export interface ElixirResult {
@@ -156,8 +163,31 @@ export class PrincessVitalsSystem {
     };
   }
 
-  public applyOfflineRecovery(nowMs = Date.now()): OfflineRecoveryResult {
-    const deltaHours = Math.max(0, (nowMs - this.state.lastSessionAt) / 3_600_000);
+  public applyOfflineRecovery(
+    nowMs = Date.now(),
+    options: OfflineRecoveryOptions = {}
+  ): OfflineRecoveryResult {
+    const maxSeen = Math.max(
+      this.state.lastSessionAt,
+      this.state.maxSeenWallClockMs ?? this.state.lastSessionAt
+    );
+
+    if (!options.bypassClockGuard && (nowMs < maxSeen || nowMs < this.state.lastSessionAt)) {
+      // Device wall clock moved backward: prevent negative or replay-manipulated recovery
+      this.state.lastSessionAt = nowMs;
+      this.state.maxSeenWallClockMs = maxSeen;
+      return {
+        deltaHours: 0,
+        hpRecovered: 0,
+        manaRecovered: 0,
+        fatigueRelieved: 0,
+        isStillExhaustedNextDay: false,
+        clockRollbackDetected: true
+      };
+    }
+
+    const rawDeltaHours = Math.max(0, (nowMs - this.state.lastSessionAt) / 3_600_000);
+    const deltaHours = Math.min(rawDeltaHours, MAX_OFFLINE_RECOVERY_HOURS);
     const prevHp = this.state.hp;
     const prevMana = this.state.mana;
     const prevFatigue = this.state.fatigue;
@@ -178,6 +208,7 @@ export class PrincessVitalsSystem {
       this.state.maxFatigue
     );
     this.state.lastSessionAt = nowMs;
+    this.state.maxSeenWallClockMs = options.bypassClockGuard ? nowMs : Math.max(maxSeen, nowMs);
 
     const isStillExhaustedNextDay =
       deltaHours >= 8 && this.state.fatigue >= VITAL_DEFAULTS.nextDayExhaustionFatigueThreshold;
@@ -187,7 +218,8 @@ export class PrincessVitalsSystem {
       hpRecovered: round2(this.state.hp - prevHp),
       manaRecovered: round2(this.state.mana - prevMana),
       fatigueRelieved: round2(prevFatigue - this.state.fatigue),
-      isStillExhaustedNextDay
+      isStillExhaustedNextDay,
+      clockRollbackDetected: false
     };
   }
 

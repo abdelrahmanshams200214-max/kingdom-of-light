@@ -118,6 +118,19 @@ export class ProceduralAudio {
     this.stopMusicNodesOnly();
   }
 
+  public hasActiveContext(): boolean {
+    return this.ctx !== null && this.ctx.state !== 'closed';
+  }
+
+  public async destroy(): Promise<void> {
+    this.stopAll();
+    const currentCtx = this.ctx;
+    this.ctx = null;
+    if (currentCtx && currentCtx.state !== 'closed') {
+      await currentCtx.close().catch(() => {});
+    }
+  }
+
   public playUiClick(): void {
     if (this.mutedSfx) return;
     const ctx = this.ensureContext();

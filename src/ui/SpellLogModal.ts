@@ -180,7 +180,7 @@ export class SpellLogModal {
 
           const left = document.createElement('div');
           left.className = 'kol-spell-formula';
-          left.innerHTML = this.renderFormulaHtml(rule.formula);
+          left.replaceChildren(...this.buildFormulaNodes(rule.formula));
 
           const titleSpan = document.createElement('span');
           titleSpan.textContent = this.i18n.t(rule.title);
@@ -669,22 +669,34 @@ export class SpellLogModal {
     this.host.append(backdrop);
   }
 
-  private renderFormulaHtml(formula: string[]): string {
+  private buildFormulaNodes(formula: string[]): Node[] {
+    const makeIcon = (element: ElementType, altText: string): HTMLImageElement => {
+      const img = document.createElement('img');
+      img.src = this.runeIcons[element];
+      img.alt = altText;
+      return img;
+    };
+    const makeSpan = (text: string): HTMLSpanElement => {
+      const span = document.createElement('span');
+      span.textContent = text;
+      return span;
+    };
+
     if (formula.length === 2 && VALID_ELEMENTS.has(formula[0]) && VALID_ELEMENTS.has(formula[1])) {
       const a = formula[0] as ElementType;
       const b = formula[1] as ElementType;
-      return `<img src="${this.runeIcons[a]}" alt="${a}" /><span>+</span><img src="${this.runeIcons[b]}" alt="${b}" />`;
+      return [makeIcon(a, a), makeSpan('+'), makeIcon(b, b)];
     }
     if (formula.length === 1) {
       const token = formula[0];
       if (token === 'SEQ_LEAF_THEN_SUN') {
-        return `<img src="${this.runeIcons.LEAF_DIAMOND}" alt="LEAF" /><span>→</span><img src="${this.runeIcons.SUN_CIRCLE}" alt="SUN" />`;
+        return [makeIcon('LEAF_DIAMOND', 'LEAF'), makeSpan('→'), makeIcon('SUN_CIRCLE', 'SUN')];
       }
       const single = SINGLE_TOKEN_ELEMENT[token];
       if (single) {
-        return `<img src="${this.runeIcons[single.element]}" alt="${single.element}" /><span>${single.badge}</span>`;
+        return [makeIcon(single.element, single.element), makeSpan(single.badge)];
       }
     }
-    return `<span>${formula.join(' + ')}</span>`;
+    return [makeSpan(formula.join(' + '))];
   }
 }

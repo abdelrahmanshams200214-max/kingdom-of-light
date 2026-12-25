@@ -67,3 +67,18 @@
 2. **من تبويب `Releases` (عند دفع وسم إصدار `v*`):**
    - نفّذ `git tag v0.1.0 && git push origin v0.1.0` ← يظهر ملف الـ `.apk` مباشرةً للتحميل في صفحة **Releases** دون الحاجة لفك ضغط!
 3. **التثبيت على الأندرويد:** انقل ملف `.apk` إلى هاتفك، افتحه، واسمح بالتثبيت من مصادر غير معروفة (*Install unknown apps*) عند الطلب، ثم ابدأ اللعب!
+
+---
+
+## 5. التوقيع التشفيري لحزم التحديث الهوائي (`Ed25519` — حماية النزاهة)
+
+يدعم `OtaUpdater.ts` و`scripts/pack-ota.mjs` توقيعاً رقمياً مستقلاً بخوارزمية **`Ed25519`** (`@noble/ed25519`) فوق السلسلة المعيارية `version|minNativeVersion|url|checksum` لمنع قبول أي `latest.json` غير موقّع بمفتاحك الخاص.
+
+1. **ولّد زوج مفاتيح `Ed25519` مرة واحدة فقط على جهازك** (لا تحفظ المفتاح الخاص داخل المشروع أبداً!):
+   ```bash
+   node -e "import('@noble/ed25519').then(async ed => { const priv = ed.utils.randomSecretKey(); const pub = await ed.getPublicKeyAsync(priv); console.log('OTA_SIGNING_PRIVATE_KEY=' + Buffer.from(priv).toString('hex')); console.log('VITE_OTA_PUBLIC_KEY_HEX=' + Buffer.from(pub).toString('hex')); })"
+   ```
+2. **أضف المفتاحين في GitHub Repository Settings → Secrets and variables → Actions:**
+   - **Secret سري:** `OTA_SIGNING_PRIVATE_KEY` (64 حرف hex — يُستخدم فقط داخل `deploy-web-and-ota.yml` لتوقيع `latest.json`).
+   - **Variable (أو Secret):** `VITE_OTA_PUBLIC_KEY_HEX` (64 حرف hex — المفتاح العام الآمن الذي يتحقق به التطبيق من التوقيع ويرفض أي ملف غير موقّع).
+

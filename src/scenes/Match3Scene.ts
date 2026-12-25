@@ -1145,6 +1145,29 @@ export class Match3Scene extends Phaser.Scene {
         '#fde68a'
       );
       await this.delay(220);
+    } else if (this.board.findValidMoves().length === 0) {
+      // Honest unshuffleable deadlock safety net: unlock a lock if locks jammed the board, else reset board pieces
+      this.boardPhase = 'SHUFFLING';
+      const unlocked = this.board.applySpellBoardEffect('unlock_one');
+      if (unlocked.unlockedCells.length > 0) {
+        this.mergeGoalCounters(unlocked.collectedByElement, unlocked.clearedObstaclesByType);
+      }
+      if (!this.board.smartShuffle() && this.board.findValidMoves().length === 0) {
+        this.board.initBoard({
+          rows: this.currentLevel.rows ?? BOARD_ROWS,
+          cols: this.currentLevel.cols ?? BOARD_COLS,
+          obstacles: this.eternalMode !== 'none' ? [] : (this.currentLevel.obstacles ?? []),
+          hasQuestionBox: false
+        });
+      }
+      this.rebuildBoardSprites();
+      this.spawnFloatingText(
+        BOARD_CENTER_X,
+        BOARD_CENTER_Y,
+        this.services.i18n.t({ ar: 'فكّ انسداد الدائرة', en: 'Seal Deadlock Cleared' }),
+        '#fde68a'
+      );
+      await this.delay(220);
     }
 
     if (this.sceneDisposed) return;
@@ -2109,7 +2132,7 @@ export class Match3Scene extends Phaser.Scene {
         }
         const now = Date.now();
         v.lastSessionAt = now - 24 * 3_600_000;
-        const recovery = this.services.vitals.applyOfflineRecovery(now);
+        const recovery = this.services.vitals.applyOfflineRecovery(now, { bypassClockGuard: true });
         this.services.saveSystem.save(this.services.saveData);
         this.setOverlayMode('none');
         this.syncHud();
@@ -2156,6 +2179,42 @@ export class Match3Scene extends Phaser.Scene {
     this.scene.start('BootScene');
   }
 
+  public hasOpenPopupModal(): boolean {
+    return (
+      Boolean(this.spellLogModal?.isOpen()) ||
+      Boolean(this.storyChoiceOverlay?.isOpen()) ||
+      Boolean(this.storyOverlay?.isOpen())
+    );
+  }
+
+  public closeTopPopupForBack(): boolean {
+    if (this.spellLogModal?.isOpen()) {
+      this.spellLogModal.close();
+      this.setOverlayMode('none');
+      return true;
+    }
+    if (this.storyChoiceOverlay?.isOpen()) {
+      this.storyChoiceOverlay.close();
+      this.setOverlayMode('none');
+      return true;
+    }
+    if (this.storyOverlay?.isOpen()) {
+      this.storyOverlay.close(true);
+      return true;
+    }
+    return false;
+  }
+
+  public isPausedOrStatusModal(): boolean {
+    return this.overlayMode !== 'none';
+  }
+
+  public pauseForBackButton(): void {
+    if (this.overlayMode === 'none') {
+      this.setOverlayMode('paused');
+    }
+  }
+
   private tweenTo(
     target: Phaser.GameObjects.Container,
     x: number,
@@ -2163,21 +2222,37 @@ export class Match3Scene extends Phaser.Scene {
     duration: number,
     ease: string
   ): Promise<void> {
+    if (this.sceneDisposed) {
+      return Promise.resolve();
+    }
     return new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
       this.tweens.add({
         targets: target,
         x,
         y,
         duration,
         ease,
-        onComplete: () => resolve()
+        onComplete: done,
+        onStop: done
       });
     });
   }
 
   private delay(ms: number): Promise<void> {
+    if (this.sceneDisposed) {
+      return Promise.resolve();
+    }
     return new Promise((resolve) => {
-      const timer = this.time.delayedCall(ms, () => resolve());
+      const timer = this.time.delayedCall(ms, () => {
+        this.activeTimers = this.activeTimers.filter((t) => t !== timer);
+        resolve();
+      });
       this.activeTimers.push(timer);
     });
   }

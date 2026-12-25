@@ -6,6 +6,7 @@ export interface PackedOtaResult {
     minNativeVersion: string;
     url: string;
     checksum: string;
+    signature: string;
     notes: { ar: string; en: string };
   };
   entryNames: string[];
@@ -21,6 +22,7 @@ export interface VerifiedOtaResult {
   hasBackslash: boolean;
   hasNestedOta: boolean;
   checksumMatches: boolean;
+  signatureValid: boolean;
 }
 
 export function packOtaBundle(options?: {
@@ -31,15 +33,19 @@ export function packOtaBundle(options?: {
   version?: string;
   minNativeVersion?: string;
   baseUrl?: string;
+  signingPrivateKeyHex?: string;
+  silentUnsignedWarning?: boolean;
 }): PackedOtaResult;
 
 export function verifyOtaBundleOnDisk(options?: {
   distDir?: string;
   otaDir?: string;
+  publicKeyHex?: string;
 }): VerifiedOtaResult;
 
 export function testPackAndVerifyOta(baseUrl?: string): {
   usedRealDist: boolean;
   packed: PackedOtaResult;
   verified: VerifiedOtaResult;
+  publicKeyHex: string;
 };

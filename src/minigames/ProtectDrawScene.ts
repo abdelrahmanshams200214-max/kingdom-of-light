@@ -454,7 +454,7 @@ export class ProtectDrawScene extends BaseMiniGameScene {
   private mountBottomHint(): void {
     const slot = this.getBottomSlot();
     if (!slot) return;
-    slot.innerHTML = '';
+    slot.replaceChildren();
     const note = document.createElement('div');
     note.className = 'kol-choice-bridge';
     note.style.textAlign = 'center';

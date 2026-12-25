@@ -48,6 +48,7 @@ export class TitleScene extends Phaser.Scene {
   private unsubscribeI18n: (() => void) | null = null;
   private overlayRoot: HTMLElement | null = null;
   private toastTimeout: ReturnType<typeof setTimeout> | null = null;
+  private activeToastMessage: LocalizedText = START_PHASE3_NOTICE;
 
   private langBtn: HTMLButtonElement | null = null;
   private muteBtn: HTMLButtonElement | null = null;
@@ -203,7 +204,7 @@ export class TitleScene extends Phaser.Scene {
     if (!overlay) return;
 
     this.overlayRoot = overlay;
-    overlay.innerHTML = '';
+    overlay.replaceChildren();
     overlay.dataset.theme = isCursed ? 'cursed' : 'innocent';
 
     // Top bar + Hero title wrapper
@@ -359,8 +360,24 @@ export class TitleScene extends Phaser.Scene {
       this.startBtn.textContent = i18n.label(hasProgress ? 'continue' : 'start');
     }
     if (this.toastEl && this.toastEl.classList.contains('is-visible')) {
-      this.toastEl.textContent = i18n.t(START_PHASE3_NOTICE);
+      this.toastEl.textContent = i18n.t(this.activeToastMessage);
     }
+  }
+
+  public showExitBackToast(): void {
+    if (!this.toastEl) return;
+    this.activeToastMessage = {
+      ar: 'اضغط رجوع مرة أخرى للخروج',
+      en: 'Press back again to exit'
+    };
+    this.toastEl.textContent = this.services.i18n.t(this.activeToastMessage);
+    this.toastEl.classList.add('is-visible');
+    if (this.toastTimeout !== null) {
+      clearTimeout(this.toastTimeout);
+    }
+    this.toastTimeout = setTimeout(() => {
+      this.toastEl?.classList.remove('is-visible');
+    }, 2000);
   }
 
   private readonly onLanguageToggle = (): void => {
@@ -416,7 +433,7 @@ export class TitleScene extends Phaser.Scene {
     this.fatigueLabelEl = null;
 
     if (this.overlayRoot) {
-      this.overlayRoot.innerHTML = '';
+      this.overlayRoot.replaceChildren();
       this.overlayRoot = null;
     }
   }

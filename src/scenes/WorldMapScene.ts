@@ -124,7 +124,7 @@ export class WorldMapScene extends Phaser.Scene {
   private mountOverlay(): void {
     const overlayRoot = document.getElementById('ui-overlay');
     if (!overlayRoot) return;
-    overlayRoot.innerHTML = '';
+    overlayRoot.replaceChildren();
 
     const runeIcons = {} as Record<ElementType, string>;
     for (const el of ELEMENTS) {
@@ -160,7 +160,7 @@ export class WorldMapScene extends Phaser.Scene {
     const isCursed = saveData.curseTriggered || isSilent;
     overlayRoot.dataset.theme = isSilent ? 'silent' : isCursed ? 'cursed' : 'innocent';
 
-    this.rootEl.innerHTML = '';
+    this.rootEl.replaceChildren();
 
     // 1. Header with Princess portrait + compact vitals + 4 action buttons
     const header = document.createElement('div');
@@ -266,20 +266,33 @@ export class WorldMapScene extends Phaser.Scene {
     vCol.className = 'kol-hud-main';
     const vGrid = document.createElement('div');
     vGrid.className = 'kol-hud-vitals kol-tabular';
-    vGrid.innerHTML = `
-      <div class="kol-vital-cell">
-        <div class="kol-vital-head"><span>${i18n.label('hpLabel')}</span><span>${Math.round(v.hp)}</span></div>
-        <div class="kol-vital-track"><div class="kol-vital-fill kol-fill-hp" style="width:${Math.round((v.hp / v.maxHp) * 100)}%"></div></div>
-      </div>
-      <div class="kol-vital-cell">
-        <div class="kol-vital-head"><span>${i18n.label('manaLabel')}</span><span>${Math.round(v.mana)}</span></div>
-        <div class="kol-vital-track"><div class="kol-vital-fill kol-fill-mana" style="width:${Math.round((v.mana / v.maxMana) * 100)}%"></div></div>
-      </div>
-      <div class="kol-vital-cell">
-        <div class="kol-vital-head"><span>${i18n.label('fatigueLabel')}</span><span>${Math.round(v.fatigue)}</span></div>
-        <div class="kol-vital-track"><div class="kol-vital-fill kol-fill-fatigue" style="width:${Math.round((v.fatigue / v.maxFatigue) * 100)}%"></div></div>
-      </div>
-    `;
+
+    const appendVitalCell = (labelText: string, valNum: number, maxNum: number, fillClass: string) => {
+      const cell = document.createElement('div');
+      cell.className = 'kol-vital-cell';
+
+      const head = document.createElement('div');
+      head.className = 'kol-vital-head';
+      const lSpan = document.createElement('span');
+      lSpan.textContent = labelText;
+      const vSpan = document.createElement('span');
+      vSpan.textContent = String(Math.round(valNum));
+      head.append(lSpan, vSpan);
+
+      const track = document.createElement('div');
+      track.className = 'kol-vital-track';
+      const fill = document.createElement('div');
+      fill.className = `kol-vital-fill ${fillClass}`;
+      fill.style.width = `${Math.max(0, Math.min(100, Math.round((valNum / maxNum) * 100)))}%`;
+      track.append(fill);
+
+      cell.append(head, track);
+      vGrid.append(cell);
+    };
+
+    appendVitalCell(i18n.label('hpLabel'), v.hp, v.maxHp, 'kol-fill-hp');
+    appendVitalCell(i18n.label('manaLabel'), v.mana, v.maxMana, 'kol-fill-mana');
+    appendVitalCell(i18n.label('fatigueLabel'), v.fatigue, v.maxFatigue, 'kol-fill-fatigue');
 
     const quickRow = document.createElement('div');
     quickRow.className = 'kol-goal-row';
@@ -494,7 +507,7 @@ export class WorldMapScene extends Phaser.Scene {
         }
         const now = Date.now();
         v.lastSessionAt = now - 24 * 3_600_000;
-        this.services.vitals.applyOfflineRecovery(now);
+        this.services.vitals.applyOfflineRecovery(now, { bypassClockGuard: true });
         this.services.saveSystem.save(this.services.saveData);
         this.renderWorldMapUi();
       },
@@ -533,6 +546,18 @@ export class WorldMapScene extends Phaser.Scene {
       }
     });
   };
+
+  public hasOpenModal(): boolean {
+    return Boolean(this.spellLogModal?.isOpen());
+  }
+
+  public closeOpenModal(): boolean {
+    if (this.spellLogModal?.isOpen()) {
+      this.spellLogModal.close();
+      return true;
+    }
+    return false;
+  }
 
   private cleanup(): void {
     this.disposed = true;

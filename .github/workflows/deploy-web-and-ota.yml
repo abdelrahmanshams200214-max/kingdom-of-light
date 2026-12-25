@@ -44,14 +44,17 @@ jobs:
       - name: Build production web bundle
         env:
           VITE_OTA_MANIFEST_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/ota/latest.json
+          VITE_OTA_PUBLIC_KEY_HEX: ${{ vars.VITE_OTA_PUBLIC_KEY_HEX || secrets.OTA_PUBLIC_KEY_HEX }}
         run: npm run build
 
       - name: Pack self-hosted OTA bundle & manifest
         env:
           OTA_BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+          OTA_SIGNING_PRIVATE_KEY: ${{ secrets.OTA_SIGNING_PRIVATE_KEY }}
+          OTA_PUBLIC_KEY_HEX: ${{ vars.VITE_OTA_PUBLIC_KEY_HEX || secrets.OTA_PUBLIC_KEY_HEX }}
         run: |
           node scripts/pack-ota.mjs
-          node -e "import('./scripts/pack-ota.mjs').then(m => { const r = m.verifyOtaBundleOnDisk({ distDir: 'dist' }); if (!r.ok) { console.error(r); process.exit(1); } })"
+          node -e "import('./scripts/pack-ota.mjs').then(m => { const r = m.verifyOtaBundleOnDisk({ distDir: 'dist', publicKeyHex: process.env.OTA_PUBLIC_KEY_HEX || undefined }); if (!r.ok) { console.error(r); process.exit(1); } })"
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

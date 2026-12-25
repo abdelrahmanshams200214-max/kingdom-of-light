@@ -17,6 +17,7 @@ export const GAME_DATA: GameData = rawLevelsData as unknown as GameData;
 
 export const SAVE_STORAGE_KEY = 'kol_save_v2_2';
 export const SAVE_SCHEMA_VERSION = '2.2.0';
+export const REGISTRY_SERVICES_KEY = 'kol_services';
 
 export const GAME_WIDTH = GAME_DATA.meta.resolution.width;
 export const GAME_HEIGHT = GAME_DATA.meta.resolution.height;
@@ -121,7 +122,8 @@ export function createDefaultVitals(nowMs = Date.now()): PrincessVitalsState {
     fatigue: VITAL_DEFAULTS.fatigue,
     maxFatigue: VITAL_DEFAULTS.maxFatigue,
     elixirs: VITAL_DEFAULTS.elixirsStart,
-    lastSessionAt: nowMs
+    lastSessionAt: nowMs,
+    maxSeenWallClockMs: nowMs
   };
 }
 

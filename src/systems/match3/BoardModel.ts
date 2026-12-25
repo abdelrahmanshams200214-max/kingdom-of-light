@@ -941,55 +941,152 @@ export class BoardModel {
       }
     }
 
-    // Guaranteed fallback: craft a clean 1-swap pattern (two same + third one step away)
+    // Guaranteed fallback: craft a clean 1-swap pattern without overwriting any special pieces
     const fallbackElement = this.spawner.getEffectiveElements()[0];
     const pattern = this.findGuaranteedSwapPattern();
-    if (pattern) {
-      const [p1, p2, p3] = pattern;
-      this.grid[p1.row][p1.col].piece = this.createPiece(fallbackElement, 'none');
-      this.grid[p2.row][p2.col].piece = this.createPiece(fallbackElement, 'none');
-      this.grid[p3.row][p3.col].piece = this.createPiece(fallbackElement, 'none');
+    if (!pattern) {
+      return false;
+    }
 
-      // Ensure no immediate match on the crafted cells by swapping conflicting neighbors
-      const others = this.spawner.getEffectiveElements().filter((e) => e !== fallbackElement);
-      const safeAlt = others[0] ?? 'LEAF_DIAMOND';
-      for (const match of this.findMatches()) {
-        for (const mc of match.cells) {
-          const isPatternCell = pattern.some((p) => p.row === mc.row && p.col === mc.col);
-          if (!isPatternCell) {
-            this.grid[mc.row][mc.col].piece = this.createPiece(safeAlt, 'none');
+    const { matchCells: [p1, p2, p3], bridgeCell } = pattern;
+    const others = this.spawner.getEffectiveElements().filter((e) => e !== fallbackElement);
+    const safeAlt = others[0] ?? 'LEAF_DIAMOND';
+
+    this.grid[p1.row][p1.col].piece = this.createPiece(fallbackElement, 'none');
+    this.grid[p2.row][p2.col].piece = this.createPiece(fallbackElement, 'none');
+    this.grid[p3.row][p3.col].piece = this.createPiece(fallbackElement, 'none');
+    this.grid[bridgeCell.row][bridgeCell.col].piece = this.createPiece(safeAlt, 'none');
+
+    // Break any accidental immediate matches without touching pattern cells or special pieces
+    for (const match of this.findMatches()) {
+      for (const mc of match.cells) {
+        const isReserved =
+          (p1.row === mc.row && p1.col === mc.col) ||
+          (p2.row === mc.row && p2.col === mc.col) ||
+          (p3.row === mc.row && p3.col === mc.col) ||
+          (bridgeCell.row === mc.row && bridgeCell.col === mc.col);
+        const existingPiece = this.grid[mc.row][mc.col].piece;
+        if (!isReserved && existingPiece && existingPiece.special === 'none') {
+          const replacement =
+            existingPiece.element === safeAlt
+              ? (others[1] ?? fallbackElement)
+              : safeAlt;
+          this.grid[mc.row][mc.col].piece = this.createPiece(replacement, 'none');
+        }
+      }
+    }
+
+    return this.findValidMoves().length >= 1;
+  }
+
+  private findGuaranteedSwapPattern(): {
+    matchCells: [GridPos, GridPos, GridPos];
+    bridgeCell: GridPos;
+  } | null {
+    // Strictly select normal movable cells (special === 'none') so special pieces are NEVER overwritten
+    const isNormalMovable = (r: number, c: number) =>
+      this.inBounds(r, c) &&
+      this.grid[r][c].playable &&
+      !this.grid[r][c].isQuestionBox &&
+      this.grid[r][c].obstacle !== 'lock' &&
+      this.grid[r][c].piece !== null &&
+      this.grid[r][c].piece!.special === 'none';
+
+    const tryPattern = (
+      p1: GridPos,
+      p2: GridPos,
+      bridgeCell: GridPos,
+      p3: GridPos
+    ): { matchCells: [GridPos, GridPos, GridPos]; bridgeCell: GridPos } | null => {
+      if (
+        isNormalMovable(p1.row, p1.col) &&
+        isNormalMovable(p2.row, p2.col) &&
+        isNormalMovable(bridgeCell.row, bridgeCell.col) &&
+        isNormalMovable(p3.row, p3.col)
+      ) {
+        return { matchCells: [p1, p2, p3], bridgeCell };
+      }
+      return null;
+    };
+
+    // Search all 16 valid 1-swap match-3 geometries across horizontal & vertical axes:
+    // - 8 L/T corner-step patterns + 4 middle-T patterns + 4 inline I-gap (X X _ X / X _ X X) patterns
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        // Horizontal line [ (r,c), (r,c+1), (r,c+2) ]
+        if (c + 2 < this.cols) {
+          const left = { row: r, col: c };
+          const mid = { row: r, col: c + 1 };
+          const right = { row: r, col: c + 2 };
+
+          // Swap into right slot (r, c+2) from above, below, or inline right (X X _ X)
+          for (const p3 of [
+            { row: r - 1, col: c + 2 },
+            { row: r + 1, col: c + 2 },
+            { row: r, col: c + 3 }
+          ]) {
+            const hit = tryPattern(left, mid, right, p3);
+            if (hit) return hit;
+          }
+
+          // Swap into left slot (r, c) from above, below, or inline left (X _ X X)
+          for (const p3 of [
+            { row: r - 1, col: c },
+            { row: r + 1, col: c },
+            { row: r, col: c - 1 }
+          ]) {
+            const hit = tryPattern(mid, right, left, p3);
+            if (hit) return hit;
+          }
+
+          // Swap into middle slot (r, c+1) from above or below (X _ X with T-stem)
+          for (const p3 of [
+            { row: r - 1, col: c + 1 },
+            { row: r + 1, col: c + 1 }
+          ]) {
+            const hit = tryPattern(left, right, mid, p3);
+            if (hit) return hit;
+          }
+        }
+
+        // Vertical line [ (r,c), (r+1,c), (r+2,c) ]
+        if (r + 2 < this.rows) {
+          const top = { row: r, col: c };
+          const mid = { row: r + 1, col: c };
+          const bot = { row: r + 2, col: c };
+
+          // Swap into bottom slot (r+2, c) from left, right, or inline down
+          for (const p3 of [
+            { row: r + 2, col: c - 1 },
+            { row: r + 2, col: c + 1 },
+            { row: r + 3, col: c }
+          ]) {
+            const hit = tryPattern(top, mid, bot, p3);
+            if (hit) return hit;
+          }
+
+          // Swap into top slot (r, c) from left, right, or inline up
+          for (const p3 of [
+            { row: r, col: c - 1 },
+            { row: r, col: c + 1 },
+            { row: r - 1, col: c }
+          ]) {
+            const hit = tryPattern(mid, bot, top, p3);
+            if (hit) return hit;
+          }
+
+          // Swap into middle slot (r+1, c) from left or right
+          for (const p3 of [
+            { row: r + 1, col: c - 1 },
+            { row: r + 1, col: c + 1 }
+          ]) {
+            const hit = tryPattern(top, bot, mid, p3);
+            if (hit) return hit;
           }
         }
       }
     }
 
-    return true;
-  }
-
-  private findGuaranteedSwapPattern(): [GridPos, GridPos, GridPos] | null {
-    const isMovable = (r: number, c: number) =>
-      this.inBounds(r, c) &&
-      this.grid[r][c].playable &&
-      !this.grid[r][c].isQuestionBox &&
-      this.grid[r][c].obstacle !== 'lock';
-
-    // Pattern: (r,c), (r,c+1) same, and (r+1,c+2) same -> swap (r,c+2) & (r+1,c+2)
-    for (let r = 0; r < this.rows - 1; r++) {
-      for (let c = 0; c < this.cols - 2; c++) {
-        if (
-          isMovable(r, c) &&
-          isMovable(r, c + 1) &&
-          isMovable(r, c + 2) &&
-          isMovable(r + 1, c + 2)
-        ) {
-          return [
-            { row: r, col: c },
-            { row: r, col: c + 1 },
-            { row: r + 1, col: c + 2 }
-          ];
-        }
-      }
-    }
     return null;
   }
 

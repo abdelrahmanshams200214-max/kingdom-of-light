@@ -120,6 +120,7 @@ export interface PrincessVitalsState {
   maxFatigue: number;
   elixirs: number;
   lastSessionAt: number;
+  maxSeenWallClockMs?: number;
 }
 
 export interface NarrativeState {

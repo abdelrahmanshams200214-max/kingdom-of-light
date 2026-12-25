@@ -16,6 +16,9 @@
     "@capacitor/app": "^9.0.3",
     "@capacitor/core": "^9.2.1",
     "@capgo/capacitor-updater": "^9.1.9",
+    "@fontsource/cairo": "^5.3.1",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
+    "@noble/ed25519": "^3.3.0",
     "phaser": "^3.80.1"
   },
   "devDependencies": {

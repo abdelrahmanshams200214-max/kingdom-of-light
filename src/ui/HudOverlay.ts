@@ -250,7 +250,10 @@ export class HudOverlay {
       if (!slotEl) continue;
       slotEl.classList.toggle('is-charged', elType !== null);
       if (elType) {
-        slotEl.innerHTML = `<img src="${this.runeIcons[elType]}" alt="${elType}" />`;
+        const iconImg = document.createElement('img');
+        iconImg.src = this.runeIcons[elType];
+        iconImg.alt = elType;
+        slotEl.replaceChildren(iconImg);
       } else {
         slotEl.textContent = '?';
       }
@@ -376,7 +379,7 @@ export class HudOverlay {
   }
 
   private mount(): void {
-    this.root.innerHTML = '';
+    this.root.replaceChildren();
 
     const container = document.createElement('div');
     container.className = 'kol-m3-root';

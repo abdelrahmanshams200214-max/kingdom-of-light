@@ -1,9 +1,12 @@
+import * as ed from '@noble/ed25519';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
+
+ed.hashes.sha512 = (msg) => new Uint8Array(crypto.createHash('sha512').update(msg).digest());
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,6 +28,20 @@ function crc32(buf) {
     crc = CRC32_TABLE[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
   }
   return (crc ^ 0xffffffff) >>> 0;
+}
+
+function hexToBytes(hex) {
+  const clean = String(hex ?? '').trim();
+  if (clean.length !== 64 || !/^[a-f0-9]{64}$/i.test(clean)) return null;
+  return new Uint8Array(Buffer.from(clean, 'hex'));
+}
+
+function bytesToHex(bytes) {
+  return Buffer.from(bytes).toString('hex');
+}
+
+export function buildCanonicalOtaPayload(version, minNativeVersion, url, checksum) {
+  return `${version}|${minNativeVersion}|${url}|${checksum}`;
 }
 
 function collectFilesRecursive(rootDir, currentDir = rootDir, acc = []) {
@@ -62,41 +79,39 @@ export function buildZipBuffer(entries) {
     const compressed = zlib.deflateRawSync(data, { level: 9 });
     const checksum = crc32(data);
 
-    // Local File Header (30 bytes + filename)
     const localHeader = Buffer.alloc(30);
-    localHeader.writeUInt32LE(0x04034b50, 0); // signature
-    localHeader.writeUInt16LE(20, 4); // version needed (2.0)
-    localHeader.writeUInt16LE(0x0800, 6); // UTF-8 filename flag
-    localHeader.writeUInt16LE(8, 8); // compression method: deflate
-    localHeader.writeUInt16LE(0, 10); // mod time
-    localHeader.writeUInt16LE(0, 12); // mod date
+    localHeader.writeUInt32LE(0x04034b50, 0);
+    localHeader.writeUInt16LE(20, 4);
+    localHeader.writeUInt16LE(0x0800, 6);
+    localHeader.writeUInt16LE(8, 8);
+    localHeader.writeUInt16LE(0, 10);
+    localHeader.writeUInt16LE(0, 12);
     localHeader.writeUInt32LE(checksum, 14);
     localHeader.writeUInt32LE(compressed.length, 18);
     localHeader.writeUInt32LE(data.length, 22);
     localHeader.writeUInt16LE(nameBuf.length, 26);
-    localHeader.writeUInt16LE(0, 28); // extra length
+    localHeader.writeUInt16LE(0, 28);
 
     localParts.push(localHeader, nameBuf, compressed);
 
-    // Central Directory Header (46 bytes + filename)
     const centralHeader = Buffer.alloc(46);
-    centralHeader.writeUInt32LE(0x02014b50, 0); // signature
-    centralHeader.writeUInt16LE(20, 4); // version made by
-    centralHeader.writeUInt16LE(20, 6); // version needed
-    centralHeader.writeUInt16LE(0x0800, 8); // UTF-8 flag
-    centralHeader.writeUInt16LE(8, 10); // deflate
-    centralHeader.writeUInt16LE(0, 12); // mod time
-    centralHeader.writeUInt16LE(0, 14); // mod date
+    centralHeader.writeUInt32LE(0x02014b50, 0);
+    centralHeader.writeUInt16LE(20, 4);
+    centralHeader.writeUInt16LE(20, 6);
+    centralHeader.writeUInt16LE(0x0800, 8);
+    centralHeader.writeUInt16LE(8, 10);
+    centralHeader.writeUInt16LE(0, 12);
+    centralHeader.writeUInt16LE(0, 14);
     centralHeader.writeUInt32LE(checksum, 16);
     centralHeader.writeUInt32LE(compressed.length, 20);
     centralHeader.writeUInt32LE(data.length, 24);
     centralHeader.writeUInt16LE(nameBuf.length, 28);
-    centralHeader.writeUInt16LE(0, 30); // extra length
-    centralHeader.writeUInt16LE(0, 32); // comment length
-    centralHeader.writeUInt16LE(0, 34); // disk number
-    centralHeader.writeUInt16LE(0, 36); // internal attrs
-    centralHeader.writeUInt32LE(0, 38); // external attrs
-    centralHeader.writeUInt32LE(offset, 42); // local header offset
+    centralHeader.writeUInt16LE(0, 30);
+    centralHeader.writeUInt16LE(0, 32);
+    centralHeader.writeUInt16LE(0, 34);
+    centralHeader.writeUInt16LE(0, 36);
+    centralHeader.writeUInt32LE(0, 38);
+    centralHeader.writeUInt32LE(offset, 42);
 
     centralParts.push(centralHeader, nameBuf);
     offset += localHeader.length + nameBuf.length + compressed.length;
@@ -104,21 +119,18 @@ export function buildZipBuffer(entries) {
 
   const centralDir = Buffer.concat(centralParts);
   const eocd = Buffer.alloc(22);
-  eocd.writeUInt32LE(0x06054b50, 0); // EOCD signature
-  eocd.writeUInt16LE(0, 4); // disk number
-  eocd.writeUInt16LE(0, 6); // central dir disk
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
   eocd.writeUInt16LE(entries.length, 8);
   eocd.writeUInt16LE(entries.length, 10);
   eocd.writeUInt32LE(centralDir.length, 12);
   eocd.writeUInt32LE(offset, 16);
-  eocd.writeUInt16LE(0, 20); // comment length
+  eocd.writeUInt16LE(0, 20);
 
   return Buffer.concat([...localParts, centralDir, eocd]);
 }
 
-/**
- * Reads entry names directly from a ZIP Central Directory for automated integrity checks.
- */
 export function listZipEntries(zipBuffer) {
   let eocdOffset = -1;
   for (let i = zipBuffer.length - 22; i >= Math.max(0, zipBuffer.length - 65557); i--) {
@@ -179,11 +191,33 @@ export function packOtaBundle(options = {}) {
   const checksum = crypto.createHash('sha256').update(zipBuffer).digest('hex');
 
   const zipFileName = `bundle-${version}.zip`;
+  const url = `${rawBaseUrl}/ota/${zipFileName}`;
+
+  const rawPrivateKey = String(
+    options.signingPrivateKeyHex ?? process.env.OTA_SIGNING_PRIVATE_KEY ?? ''
+  ).trim();
+
+  let signature = '';
+  if (rawPrivateKey.length > 0) {
+    const privBytes = hexToBytes(rawPrivateKey);
+    if (!privBytes) {
+      throw new Error('OTA_SIGNING_PRIVATE_KEY must be a 64-character hex Ed25519 private key!');
+    }
+    const payload = buildCanonicalOtaPayload(version, minNativeVersion, url, checksum);
+    signature = bytesToHex(ed.sign(Buffer.from(payload, 'utf8'), privBytes));
+  } else if (!options.silentUnsignedWarning) {
+    process.stderr.write(
+      '[pack-ota] Warning: OTA_SIGNING_PRIVATE_KEY is not set; writing unsigned latest.json (signature: ""). ' +
+        'See docs/RELEASE_AND_OTA_GUIDE.md to generate an Ed25519 keypair for strict signature verification.\n'
+    );
+  }
+
   const manifest = {
     version,
     minNativeVersion,
-    url: `${rawBaseUrl}/ota/${zipFileName}`,
+    url,
     checksum,
+    signature,
     notes: {
       ar: String(process.env.OTA_NOTES_AR ?? 'تحسينات جديدة وإصلاحات في مملكة النور.'),
       en: String(process.env.OTA_NOTES_EN ?? 'New improvements and fixes in Kingdom of Light.')
@@ -212,13 +246,6 @@ export function packOtaBundle(options = {}) {
   };
 }
 
-/**
- * Verifies the generated OTA ZIP & manifest on disk:
- * - index.html is strictly at the root of the ZIP (not inside dist/)
- * - all ZIP entries use forward slashes `/`
- * - no nested ota/ files exist inside the ZIP
- * - actual SHA-256 of the ZIP matches latest.json checksum verbatim
- */
 export function verifyOtaBundleOnDisk(options = {}) {
   const otaDir = options.otaDir ?? path.join(options.distDir ?? path.join(PROJECT_ROOT, 'dist'), 'ota');
   const manifestPath = path.join(otaDir, 'latest.json');
@@ -234,29 +261,53 @@ export function verifyOtaBundleOnDisk(options = {}) {
   const hasNestedOta = entryNames.some((n) => n === 'ota' || n.startsWith('ota/'));
   const checksumMatches = actualSha256 === manifest.checksum;
 
+  let signatureValid = true;
+  if (options.publicKeyHex) {
+    const pubBytes = hexToBytes(options.publicKeyHex);
+    const sigBytes = manifest.signature && manifest.signature.length === 128
+      ? new Uint8Array(Buffer.from(manifest.signature, 'hex'))
+      : null;
+    if (!pubBytes || !sigBytes) {
+      signatureValid = false;
+    } else {
+      const payload = buildCanonicalOtaPayload(
+        manifest.version,
+        manifest.minNativeVersion,
+        manifest.url,
+        manifest.checksum
+      );
+      signatureValid = ed.verify(sigBytes, Buffer.from(payload, 'utf8'), pubBytes, { zip215: false });
+    }
+  }
+
   return {
-    ok: hasRootIndex && !hasBackslash && !hasNestedOta && checksumMatches,
+    ok: hasRootIndex && !hasBackslash && !hasNestedOta && checksumMatches && signatureValid,
     manifest,
     actualSha256,
     entryNames,
     hasRootIndex,
     hasBackslash,
     hasNestedOta,
-    checksumMatches
+    checksumMatches,
+    signatureValid
   };
 }
 
-/**
- * Packs and verifies the real dist/ directory when present, or a clean temporary fixture
- * when running `npm test` on a fresh checkout prior to `npm run build`.
- */
 export function testPackAndVerifyOta(baseUrl = 'https://example.github.io/kingdom-of-light') {
+  const testPrivHex = '9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60';
+  const testPubHex = bytesToHex(ed.getPublicKey(hexToBytes(testPrivHex)));
+
   const realDist = path.join(PROJECT_ROOT, 'dist');
   const hasRealDist = fs.existsSync(path.join(realDist, 'index.html'));
   if (hasRealDist) {
-    const packed = packOtaBundle({ baseUrl, mirrorToDist: true });
-    const verified = verifyOtaBundleOnDisk({ distDir: realDist });
-    return { usedRealDist: true, packed, verified };
+    const packed = packOtaBundle({
+      baseUrl,
+      mirrorToDist: true,
+      signingPrivateKeyHex: testPrivHex,
+      silentUnsignedWarning: true
+    });
+    const verified = verifyOtaBundleOnDisk({ distDir: realDist, publicKeyHex: testPubHex });
+    return { usedRealDist: true, packed, verified, publicKeyHex: testPubHex };
   }
 
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'kol-ota-test-'));
@@ -272,21 +323,23 @@ export function testPackAndVerifyOta(baseUrl = 'https://example.github.io/kingdo
       distDir: tmpDist,
       outOtaDir: tmpOut,
       baseUrl,
-      mirrorToDist: true
+      mirrorToDist: true,
+      signingPrivateKeyHex: testPrivHex,
+      silentUnsignedWarning: true
     });
-    const verified = verifyOtaBundleOnDisk({ distDir: tmpDist });
-    return { usedRealDist: false, packed, verified };
+    const verified = verifyOtaBundleOnDisk({ distDir: tmpDist, publicKeyHex: testPubHex });
+    return { usedRealDist: false, packed, verified, publicKeyHex: testPubHex };
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 }
 
-// CLI execution entrypoint
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   const result = packOtaBundle();
   process.stdout.write(
     `OTA bundle packed: ${path.relative(PROJECT_ROOT, result.zipPath)} (${(result.zipBytes / 1024).toFixed(2)} kB)\n` +
       `SHA-256: ${result.manifest.checksum}\n` +
+      `Ed25519 Signed: ${result.manifest.signature ? 'YES' : 'NO (unsigned dev fallback)'}\n` +
       `Entries: ${result.entryNames.join(', ')}\n`
   );
 }

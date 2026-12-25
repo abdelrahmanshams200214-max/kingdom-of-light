@@ -220,7 +220,7 @@ export abstract class BaseMiniGameScene extends Phaser.Scene {
     const root = document.getElementById('ui-overlay');
     if (!root) return;
 
-    root.innerHTML = '';
+    root.replaceChildren();
     root.dataset.theme = 'cursed';
 
     const wrapper = document.createElement('div');
@@ -299,7 +299,7 @@ export abstract class BaseMiniGameScene extends Phaser.Scene {
 
   private showPhaseModal(mode: Exclude<MiniGamePhase, 'PLAYING'>): void {
     if (!this.modalHostEl) return;
-    this.modalHostEl.innerHTML = '';
+    this.modalHostEl.replaceChildren();
 
     const { i18n } = this.services;
     const backdrop = document.createElement('div');
@@ -412,7 +412,19 @@ export abstract class BaseMiniGameScene extends Phaser.Scene {
 
   private clearPhaseModal(): void {
     if (this.modalHostEl) {
-      this.modalHostEl.innerHTML = '';
+      this.modalHostEl.replaceChildren();
+    }
+  }
+
+  public isGameplayPausedOrModal(): boolean {
+    return this.phase !== 'PLAYING';
+  }
+
+  public pauseForBackButton(): void {
+    if (this.phase === 'PLAYING') {
+      this.phase = 'PAUSED';
+      this.setPhysicsPaused(true);
+      this.showPhaseModal('PAUSED');
     }
   }
 

@@ -135,7 +135,7 @@ export class EndingScene extends Phaser.Scene {
   private mountEndingOverlay(): void {
     const overlayRoot = document.getElementById('ui-overlay');
     if (!overlayRoot) return;
-    overlayRoot.innerHTML = '';
+    overlayRoot.replaceChildren();
 
     const rootEl = document.createElement('div');
     rootEl.id = 'ending-scene-overlay';
@@ -158,7 +158,7 @@ export class EndingScene extends Phaser.Scene {
           ? 'rosy_delusion'
           : 'cursed';
 
-    this.rootEl.innerHTML = '';
+    this.rootEl.replaceChildren();
 
     // Top bar with EN / عربي toggle
     const topBar = document.createElement('div');

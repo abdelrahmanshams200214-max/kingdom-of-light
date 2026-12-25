@@ -12,6 +12,23 @@ import type {
   StorageLike
 } from '../types/gameTypes';
 
+/**
+ * Integrity Envelope v1:
+ * Wraps localStorage save data inside `{ v: 1, payload, sig }` with a deterministic
+ * dual-lane 64-bit FNV-1a integrity tag over canonical key-sorted JSON.
+ *
+ * Security Note: Because all client-side offline games keep verification logic in the client,
+ * this envelope deters casual localStorage edits and detects accidental storage corruption—
+ * it is NOT intended as a cryptographic defense against a rooted device or reverse-engineering attacker.
+ */
+export interface SignedSaveEnvelope {
+  v: 1;
+  payload: GameSaveData;
+  sig: string;
+}
+
+const SAVE_INTEGRITY_APP_SALT = 'kol_save_envelope_v1::seal_of_light_7f3a9c2e';
+
 const VALID_OUTCOMES: ReadonlySet<SpellOutcome> = new Set<SpellOutcome>([
   'amplify',
   'cancel',
@@ -37,6 +54,42 @@ function asBoolean(value: unknown, fallback: boolean): boolean {
 
 function asLanguage(value: unknown, fallback: Language): Language {
   return value === 'ar' || value === 'en' ? value : fallback;
+}
+
+function canonicalStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalStringify(item)).join(',')}]`;
+  }
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj)
+    .filter((k) => obj[k] !== undefined)
+    .sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalStringify(obj[k])}`).join(',')}}`;
+}
+
+export function computeSaveIntegritySig(payload: GameSaveData): string {
+  const input = `${SAVE_INTEGRITY_APP_SALT}|${canonicalStringify(payload)}`;
+  let h1 = 0xcbf29ce484222325n;
+  let h2 = 0x84222325cbf29ce4n;
+  const prime1 = 0x100000001b3n;
+  const prime2 = 0x100000001b5n;
+  const mask = 0xffffffffffffffffn;
+
+  for (let i = 0; i < input.length; i++) {
+    const code = BigInt(input.charCodeAt(i));
+    h1 = ((h1 ^ code) * prime1) & mask;
+    h2 = ((h2 ^ (code + BigInt(i & 0xff))) * prime2) & mask;
+  }
+  return `${h1.toString(16).padStart(16, '0')}${h2.toString(16).padStart(16, '0')}`;
+}
+
+function isSignedSaveEnvelope(raw: unknown): raw is SignedSaveEnvelope {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  const obj = raw as Record<string, unknown>;
+  return obj.v === 1 && 'payload' in obj && typeof obj.sig === 'string';
 }
 
 function createMemoryStorage(): StorageLike {
@@ -156,6 +209,12 @@ export function sanitizeSaveData(raw: unknown, nowMs = Date.now()): GameSaveData
     : [];
   const rewardedLevelIds = Array.from(new Set(rewardedRaw));
 
+  const lastSessionAt = asFiniteNumber(rawVitals.lastSessionAt, nowMs);
+  const maxSeenWallClockMs = Math.max(
+    lastSessionAt,
+    asFiniteNumber(rawVitals.maxSeenWallClockMs, lastSessionAt)
+  );
+
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
     language: asLanguage(obj.language, defaults.language),
@@ -176,7 +235,8 @@ export function sanitizeSaveData(raw: unknown, nowMs = Date.now()): GameSaveData
       fatigue: clamp(asFiniteNumber(rawVitals.fatigue, defaults.vitals.fatigue), 0, maxFatigue),
       maxFatigue,
       elixirs: clamp(Math.floor(asFiniteNumber(rawVitals.elixirs, defaults.vitals.elixirs)), 0, 99),
-      lastSessionAt: asFiniteNumber(rawVitals.lastSessionAt, nowMs)
+      lastSessionAt,
+      maxSeenWallClockMs
     },
     narrative: {
       soul: clamp(asFiniteNumber(rawNarrative.soul, defaults.narrative.soul), 0, 100),
@@ -218,12 +278,16 @@ export class SaveSystem {
     this.storageKey = storageKey;
   }
 
-  public hasSave(): boolean {
+  public hasExistingSave(): boolean {
     try {
       return this.storage.getItem(this.storageKey) !== null;
     } catch {
       return false;
     }
+  }
+
+  public hasSave(): boolean {
+    return this.hasExistingSave();
   }
 
   public load(nowMs = Date.now()): GameSaveData {
@@ -233,7 +297,29 @@ export class SaveSystem {
         return createDefaultSaveData(nowMs);
       }
       const parsed: unknown = JSON.parse(serialized);
-      return sanitizeSaveData(parsed, nowMs);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return createDefaultSaveData(nowMs);
+      }
+
+      if (isSignedSaveEnvelope(parsed)) {
+        const sanitizedPayload = sanitizeSaveData(parsed.payload, nowMs);
+        const expectedSig = computeSaveIntegritySig(sanitizedPayload);
+        if (parsed.sig !== expectedSig) {
+          // Envelope payload or signature was tampered with / corrupted -> fall back safely
+          return createDefaultSaveData(nowMs);
+        }
+        return sanitizedPayload;
+      }
+
+      // Reject partially malformed envelope objects (e.g. someone stripped `sig` from `{ v: 1, payload }`)
+      if ('v' in (parsed as Record<string, unknown>) && 'payload' in (parsed as Record<string, unknown>)) {
+        return createDefaultSaveData(nowMs);
+      }
+
+      // One-time seamless migration from legacy unwrapped save data so existing players keep their progress
+      const migrated = sanitizeSaveData(parsed, nowMs);
+      this.save(migrated);
+      return migrated;
     } catch {
       return createDefaultSaveData(nowMs);
     }
@@ -243,7 +329,12 @@ export class SaveSystem {
     try {
       const sanitized = sanitizeSaveData(data, data.vitals.lastSessionAt);
       sanitized.schemaVersion = SAVE_SCHEMA_VERSION;
-      this.storage.setItem(this.storageKey, JSON.stringify(sanitized));
+      const envelope: SignedSaveEnvelope = {
+        v: 1,
+        payload: sanitized,
+        sig: computeSaveIntegritySig(sanitized)
+      };
+      this.storage.setItem(this.storageKey, JSON.stringify(envelope));
       return true;
     } catch {
       return false;
@@ -252,6 +343,7 @@ export class SaveSystem {
 
   public touchSessionTimestamp(data: GameSaveData, nowMs = Date.now()): GameSaveData {
     data.vitals.lastSessionAt = nowMs;
+    data.vitals.maxSeenWallClockMs = Math.max(data.vitals.maxSeenWallClockMs ?? nowMs, nowMs);
     this.save(data);
     return data;
   }

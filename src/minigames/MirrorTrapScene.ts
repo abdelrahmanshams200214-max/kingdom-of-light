@@ -431,7 +431,7 @@ export class MirrorTrapScene extends BaseMiniGameScene {
   private mountAxisToggle(): void {
     const slot = this.getBottomSlot();
     if (!slot) return;
-    slot.innerHTML = '';
+    slot.replaceChildren();
 
     const btn = document.createElement('button');
     btn.type = 'button';
