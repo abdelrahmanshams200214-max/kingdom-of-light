@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
@@ -243,6 +244,41 @@ export function verifyOtaBundleOnDisk(options = {}) {
     hasNestedOta,
     checksumMatches
   };
+}
+
+/**
+ * Packs and verifies the real dist/ directory when present, or a clean temporary fixture
+ * when running `npm test` on a fresh checkout prior to `npm run build`.
+ */
+export function testPackAndVerifyOta(baseUrl = 'https://example.github.io/kingdom-of-light') {
+  const realDist = path.join(PROJECT_ROOT, 'dist');
+  const hasRealDist = fs.existsSync(path.join(realDist, 'index.html'));
+  if (hasRealDist) {
+    const packed = packOtaBundle({ baseUrl, mirrorToDist: true });
+    const verified = verifyOtaBundleOnDisk({ distDir: realDist });
+    return { usedRealDist: true, packed, verified };
+  }
+
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'kol-ota-test-'));
+  try {
+    const tmpDist = path.join(tmpRoot, 'dist');
+    const tmpAssets = path.join(tmpDist, 'assets');
+    const tmpOut = path.join(tmpRoot, 'dist-ota', 'ota');
+    fs.mkdirSync(tmpAssets, { recursive: true });
+    fs.writeFileSync(path.join(tmpDist, 'index.html'), '<!doctype html><title>Kingdom of Light</title>', 'utf8');
+    fs.writeFileSync(path.join(tmpAssets, 'index-test.js'), 'console.info("kol");', 'utf8');
+
+    const packed = packOtaBundle({
+      distDir: tmpDist,
+      outOtaDir: tmpOut,
+      baseUrl,
+      mirrorToDist: true
+    });
+    const verified = verifyOtaBundleOnDisk({ distDir: tmpDist });
+    return { usedRealDist: false, packed, verified };
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
 }
 
 // CLI execution entrypoint

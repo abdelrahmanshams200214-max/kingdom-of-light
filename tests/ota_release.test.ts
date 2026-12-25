@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { packOtaBundle, verifyOtaBundleOnDisk } from '../scripts/pack-ota.mjs';
+import { testPackAndVerifyOta } from '../scripts/pack-ota.mjs';
 import { compareSemver, evaluateManifest } from '../src/core/OtaUpdater';
 
 const VALID_SHA256 = 'a'.repeat(64);
@@ -99,18 +99,14 @@ describe('Release & Self-Hosted OTA Updater (Capacitor + Capgo)', () => {
     expect(valid.reason).toBe('update_available');
   });
 
-  it('packs the real dist/ folder with index.html strictly at ZIP root and matching SHA-256 checksum', () => {
-    const packed = packOtaBundle({
-      baseUrl: 'https://example.github.io/kingdom-of-light',
-      mirrorToDist: true
-    });
+  it('packs dist/ (or a clean CI fixture) with index.html strictly at ZIP root and matching SHA-256 checksum', () => {
+    const { packed, verified } = testPackAndVerifyOta('https://example.github.io/kingdom-of-light');
 
     expect(packed.entryNames).toContain('index.html');
     expect(packed.manifest.url).toBe(
       `https://example.github.io/kingdom-of-light/ota/bundle-${packed.manifest.version}.zip`
     );
 
-    const verified = verifyOtaBundleOnDisk();
     expect(verified.ok).toBe(true);
     expect(verified.hasRootIndex).toBe(true);
     expect(verified.hasBackslash).toBe(false);

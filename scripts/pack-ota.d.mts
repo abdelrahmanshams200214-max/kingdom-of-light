@@ -37,3 +37,9 @@ export function verifyOtaBundleOnDisk(options?: {
   distDir?: string;
   otaDir?: string;
 }): VerifiedOtaResult;
+
+export function testPackAndVerifyOta(baseUrl?: string): {
+  usedRealDist: boolean;
+  packed: PackedOtaResult;
+  verified: VerifiedOtaResult;
+};
