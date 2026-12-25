@@ -29,13 +29,13 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Accept Android SDK licenses & install API 37 platform
+      - name: Accept Android SDK licenses
         run: |
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           SDK_MANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)"
           echo "Using sdkmanager: $SDK_MANAGER"
           yes | "$SDK_MANAGER" --licenses >/dev/null 2>&1 || true
-          "$SDK_MANAGER" "platform-tools" "platforms;android-37"
+          "$SDK_MANAGER" --list_installed | head -n 30 || true
 
       - name: Install dependencies
         run: npm ci
