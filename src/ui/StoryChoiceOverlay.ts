@@ -1,4 +1,4 @@
-import { STORY_DIALOGUES, WORLDS } from '../config/balance';
+import { getWorldConfig, STORY_DIALOGUES } from '../config/balance';
 import type { I18nSystem } from '../core/I18nSystem';
 import type {
   LevelConfig,
@@ -8,22 +8,44 @@ import type {
   StoryChoiceOption
 } from '../types/gameTypes';
 
-const BRIDGE_MG1_NOTICE: LocalizedText = {
-  ar: 'بعد أن صددتِ شرر الشرخ بطباشير الختم، يندفع أخوكِ الثالث مذعوراً نحو البوابة!',
-  en: 'As the fissure sparks retreat behind your runic chalk, your third brother rushes to the gate in panic!'
+const BRIDGE_NOTICE_BY_WORLD: Record<number, LocalizedText> = {
+  1: {
+    ar: 'بعد أن صددتِ شرر الشرخ بطباشير الختم، يندفع أخوكِ الثالث مذعوراً نحو البوابة!',
+    en: 'As the fissure sparks retreat behind your runic chalk, your third brother rushes to the gate in panic!'
+  },
+  2: {
+    ar: 'بعد أن شققتِ طريق النور وسط رماد الأرشيف، تتكشف أمامكِ دفاتر المملكة السرية.',
+    en: 'Having cleared a path of light through the burned archive, the kingdom’s secret ledgers lie open before you.'
+  },
+  3: {
+    ar: 'بعد أن فككتِ سلاسل الأسوار الرونية، يقف حارسٌ جريح على عتبة السرداب الملكي.',
+    en: 'With the rampart chains unbound, a scorched guard trembles beside the royal crypt gate.'
+  },
+  4: {
+    ar: 'هدأت شظية اللعنة داخل المرآة الكبرى، وصار مصير المملكة كلها بين يديكِ.',
+    en: 'The curse shard has fallen still inside the great mirror, and the fate of the realm rests in your hands.'
+  }
 };
 
-const CHAPTER1_COMPLETE_TITLE: LocalizedText = {
-  ar: 'ختام الفصل الأول: الحديقة الوردية',
-  en: 'Chapter 1 Complete: The Rose Garden'
-};
-
-const CHAPTER1_EPILOGUE_BODY: LocalizedText = {
-  ar: 'سقط الطلاء الوردي إلى الأبد، وانفتح السرداب أسفل الحديقة. الفصول 2–4 وخريطة العوالم والنهايات الأربع قادمة في المرحلة 6.',
-  en: 'The rosy veil has fallen forever, revealing the crypt beneath the garden. Chapters 2–4, the World Map, and all four endings arrive in Milestone 6.'
+const CHAPTER_EPILOGUE_BY_WORLD: Record<number, LocalizedText> = {
+  1: {
+    ar: 'سقط الطلاء الوردي إلى الأبد، وانفتح السرداب البارد نحو أروقة الصمت.',
+    en: 'The rosy paint has crumbled away, revealing the cold descent into the Halls of Silence.'
+  },
+  2: {
+    ar: 'تركتِ رماد الأرشيف خلفكِ وصعدتِ نحو ساحة الأسوار حيث ينتظر وليّ العهد.',
+    en: 'You leave the burning archive behind and ascend toward the Ramparts where the Crown Prince awaits.'
+  },
+  3: {
+    ar: 'تجاوزتِ أسوار القلعة وانفتحت أمامكِ أبواب غرفة المرايا والقرار الأخير.',
+    en: 'Beyond the fortress walls, the doors to the Chamber of Mirrors open for the final reckoning.'
+  }
 };
 
 export interface ChapterCompletePayload {
+  worldId: number;
+  completedWorldName: LocalizedText;
+  nextWorldName: LocalizedText | null;
   portraitKey: PortraitKey;
   crackLevel: PortraitCrackLevel;
   discoveredSpells: number;
@@ -33,8 +55,10 @@ export interface ChapterCompletePayload {
 
 export interface StoryChoiceCallbacks {
   onSelectOption: (option: StoryChoiceOption) => void;
+  onNextWorld?: () => void;
+  onOpenWorldMap: () => void;
   onReturnTitle: () => void;
-  onReplayChapter1: () => void;
+  onReplayWorld: () => void;
 }
 
 export class StoryChoiceOverlay {
@@ -45,6 +69,7 @@ export class StoryChoiceOverlay {
 
   private backdropEl: HTMLDivElement | null = null;
   private mode: 'none' | 'choice' | 'chapter_complete' = 'none';
+  private activeWorldId = 1;
   private activeChoiceLevel: LevelConfig | null = null;
   private activePreviousOptionId: string | null = null;
   private activeCallbacks: StoryChoiceCallbacks | null = null;
@@ -71,17 +96,21 @@ export class StoryChoiceOverlay {
     return this.mode;
   }
 
-  public openW1Choice(
+  public openChoice(
+    worldId: number,
+    choiceLevelId: string,
     previousOptionId: string | null,
     callbacks: StoryChoiceCallbacks
   ): void {
-    const choiceLevel = WORLDS[0].levels.find((l) => l.id === 'w1_choice');
+    const world = getWorldConfig(worldId);
+    const choiceLevel = world.levels.find((l) => l.id === choiceLevelId);
     if (!choiceLevel || !choiceLevel.choices || choiceLevel.choices.length === 0) {
       return;
     }
 
     this.close();
     this.mode = 'choice';
+    this.activeWorldId = world.worldId;
     this.activeChoiceLevel = choiceLevel;
     this.activePreviousOptionId = previousOptionId;
     this.activeCallbacks = callbacks;
@@ -89,6 +118,13 @@ export class StoryChoiceOverlay {
 
     this.renderChoice();
     window.addEventListener('keydown', this.onKeyDown);
+  }
+
+  public openW1Choice(
+    previousOptionId: string | null,
+    callbacks: StoryChoiceCallbacks
+  ): void {
+    this.openChoice(1, 'w1_choice', previousOptionId, callbacks);
   }
 
   public showChapterComplete(
@@ -126,9 +162,11 @@ export class StoryChoiceOverlay {
 
     const dialogueKey = level.storyTriggerBefore ?? 'w1_brother3_panic';
     const dialogue = STORY_DIALOGUES[dialogueKey] ?? STORY_DIALOGUES.w1_brother3_panic;
+    const bridgeNotice = BRIDGE_NOTICE_BY_WORLD[this.activeWorldId] ?? BRIDGE_NOTICE_BY_WORLD[1];
 
     const backdrop = document.createElement('div');
     backdrop.id = 'story-choice-overlay';
+    backdrop.dataset.choiceLevel = level.id;
     backdrop.className = 'kol-choice-backdrop';
     this.backdropEl = backdrop;
 
@@ -137,7 +175,7 @@ export class StoryChoiceOverlay {
 
     const bridge = document.createElement('p');
     bridge.className = 'kol-choice-bridge';
-    bridge.textContent = this.i18n.t(BRIDGE_MG1_NOTICE);
+    bridge.textContent = this.i18n.t(bridgeNotice);
 
     const header = document.createElement('div');
     header.className = 'kol-story-speaker';
@@ -212,7 +250,10 @@ export class StoryChoiceOverlay {
     const titleWrap = document.createElement('div');
     const title = document.createElement('h2');
     title.className = 'kol-modal-title';
-    title.textContent = this.i18n.t(CHAPTER1_COMPLETE_TITLE);
+    title.textContent = this.i18n.t({
+      ar: `ختام الفصل ${payload.worldId}: ${payload.completedWorldName.ar}`,
+      en: `Chapter ${payload.worldId} Complete: ${payload.completedWorldName.en}`
+    });
 
     const stats = document.createElement('div');
     stats.className = 'kol-spell-note kol-tabular';
@@ -227,17 +268,46 @@ export class StoryChoiceOverlay {
     chosenNote.className = 'kol-choice-bridge';
     chosenNote.textContent = `${this.i18n.t({ ar: 'قراركِ:', en: 'Your decision:' })} «${this.i18n.t(payload.chosenOptionLabel)}»`;
 
+    const epilogueText = CHAPTER_EPILOGUE_BY_WORLD[payload.worldId] ?? CHAPTER_EPILOGUE_BY_WORLD[1];
     const epilogue = document.createElement('p');
     epilogue.className = 'kol-choice-quote';
-    epilogue.textContent = this.i18n.t(CHAPTER1_EPILOGUE_BODY);
+    epilogue.textContent = this.i18n.t(epilogueText);
 
     const actions = document.createElement('div');
     actions.className = 'kol-settings-group';
 
+    if (payload.nextWorldName && cb.onNextWorld) {
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.id = 'btn-chapter-next-world';
+      nextBtn.className = 'kol-action-btn is-active';
+      nextBtn.style.minHeight = '48px';
+      nextBtn.textContent = this.i18n.t({
+        ar: `الفصل التالي: ${payload.nextWorldName.ar}`,
+        en: `Enter Next Chapter: ${payload.nextWorldName.en}`
+      });
+      nextBtn.addEventListener('click', () => {
+        this.close();
+        cb.onNextWorld?.();
+      });
+      actions.append(nextBtn);
+    }
+
+    const mapBtn = document.createElement('button');
+    mapBtn.type = 'button';
+    mapBtn.id = 'btn-chapter-world-map';
+    mapBtn.className = 'kol-action-btn';
+    mapBtn.style.minHeight = '48px';
+    mapBtn.textContent = this.i18n.t({ ar: 'خريطة العوالم', en: 'World Map' });
+    mapBtn.addEventListener('click', () => {
+      this.close();
+      cb.onOpenWorldMap();
+    });
+
     const titleBtn = document.createElement('button');
     titleBtn.type = 'button';
     titleBtn.id = 'btn-ch1-return-title';
-    titleBtn.className = 'kol-action-btn is-active';
+    titleBtn.className = 'kol-action-btn';
     titleBtn.style.minHeight = '48px';
     titleBtn.textContent = this.i18n.t({ ar: 'العودة للشاشة الرئيسية', en: 'Return to Title Screen' });
     titleBtn.addEventListener('click', () => {
@@ -250,13 +320,13 @@ export class StoryChoiceOverlay {
     replayBtn.id = 'btn-ch1-replay';
     replayBtn.className = 'kol-action-btn';
     replayBtn.style.minHeight = '48px';
-    replayBtn.textContent = this.i18n.t({ ar: 'إعادة الفصل الأول', en: 'Replay Chapter 1' });
+    replayBtn.textContent = this.i18n.t({ ar: 'إعادة هذا الفصل', en: 'Replay This Chapter' });
     replayBtn.addEventListener('click', () => {
       this.close();
-      cb.onReplayChapter1();
+      cb.onReplayWorld();
     });
 
-    actions.append(titleBtn, replayBtn);
+    actions.append(mapBtn, titleBtn, replayBtn);
     card.append(head, chosenNote, epilogue, actions);
     backdrop.append(card);
     this.host.append(backdrop);

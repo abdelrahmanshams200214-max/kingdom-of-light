@@ -2,15 +2,22 @@ import { ELEMENT_BY_ID } from '../config/balance';
 import type { I18nSystem } from '../core/I18nSystem';
 import type {
   ElementType,
+  EternalMode,
   LevelGoal,
   LocalizedText,
   Match3OverlayMode,
+  ObstacleType,
   PortraitCrackLevel,
   PortraitKey,
   PrincessVitalsState
 } from '../types/gameTypes';
 
-const CH1_STAGES = ['w1_l1', 'w1_l2', 'w1_l3', 'w1_l4', 'w1_l5'];
+const OBSTACLE_LABELS: Record<Exclude<ObstacleType, 'none'>, LocalizedText> = {
+  ice_1: { ar: '❄ جليد', en: '❄ Ice' },
+  ice_2: { ar: '❄ جليد سميك', en: '❄ Thick Ice' },
+  lock: { ar: '🔒 أقفال', en: '🔒 Locks' },
+  sand: { ar: '⏳ رمل', en: '⏳ Sand' }
+};
 
 export interface GoalProgressItem {
   goal: LevelGoal;
@@ -19,7 +26,9 @@ export interface GoalProgressItem {
 }
 
 export interface HudSnapshot {
+  worldId: number;
   levelId: string;
+  eternalMode: EternalMode;
   movesLeft: number;
   score: number;
   goals: GoalProgressItem[];
@@ -42,6 +51,7 @@ export interface HudCallbacks {
   onToggleLanguage: () => void;
   onToggleMute: () => void;
   onOpenSettings: () => void;
+  onOpenWorldMap: () => void;
   onResume: () => void;
   onRestart: () => void;
   onNextLevel: () => void;
@@ -59,6 +69,7 @@ export class HudOverlay {
   private readonly crackIcons: Record<1 | 2 | 3, string>;
 
   private containerEl: HTMLDivElement | null = null;
+  private portraitBoxEl: HTMLDivElement | null = null;
   private portraitImg: HTMLImageElement | null = null;
   private portraitCrackImg: HTMLImageElement | null = null;
   private chapterPips: HTMLSpanElement[] = [];
@@ -123,22 +134,32 @@ export class HudOverlay {
 
   public update(snapshot: HudSnapshot): void {
     this.lastSnapshot = snapshot;
+    const isSilentEternal = snapshot.eternalMode === 'silent_empty';
+    const isRosyEternal = snapshot.eternalMode === 'rosy_dream';
 
     // Theme & Diegetic UI Decay
-    this.root.dataset.theme = snapshot.isSilentRuin
-      ? 'silent'
-      : snapshot.curseTriggered
-        ? 'cursed'
-        : 'innocent';
+    this.root.dataset.theme =
+      isSilentEternal || snapshot.isSilentRuin
+        ? 'silent'
+        : isRosyEternal
+          ? 'rosy_delusion'
+          : snapshot.curseTriggered || snapshot.worldId > 1
+            ? 'cursed'
+            : 'innocent';
+
+    if (this.portraitBoxEl) {
+      this.portraitBoxEl.hidden = isSilentEternal;
+    }
 
     if (this.portraitImg) {
-      this.portraitImg.src = this.portraitIcons[snapshot.portraitKey];
-      this.portraitImg.alt = snapshot.portraitKey;
+      const pKey = isRosyEternal ? 'hollow_smile' : snapshot.portraitKey;
+      this.portraitImg.src = this.portraitIcons[pKey];
+      this.portraitImg.alt = pKey;
     }
 
     if (this.portraitCrackImg) {
       const crackLevel = snapshot.portraitCrackLevel;
-      if (crackLevel !== 0) {
+      if (crackLevel !== 0 && !isSilentEternal && !isRosyEternal) {
         this.portraitCrackImg.src = this.crackIcons[crackLevel];
         this.portraitCrackImg.hidden = false;
       } else {
@@ -146,40 +167,58 @@ export class HudOverlay {
       }
     }
 
-    const curIdx = CH1_STAGES.indexOf(snapshot.levelId);
+    const worldStages = [1, 2, 3, 4, 5].map((n) => `w${snapshot.worldId}_l${n}`);
+    const curIdx = worldStages.indexOf(snapshot.levelId);
     this.chapterPips.forEach((pip, idx) => {
-      const stageId = CH1_STAGES[idx];
-      const isCurrent = idx === curIdx;
+      const stageId = worldStages[idx];
+      pip.dataset.stage = stageId;
+      const isCurrent = snapshot.eternalMode === 'none' && idx === curIdx;
       const isDone =
+        snapshot.eternalMode === 'none' &&
         !isCurrent &&
         (idx < curIdx ||
-          (idx + 1 < CH1_STAGES.length && snapshot.unlockedLevelIds.includes(CH1_STAGES[idx + 1])) ||
-          (stageId === 'w1_l5' && snapshot.unlockedLevelIds.includes('w1_choice')));
+          (idx + 1 < worldStages.length && snapshot.unlockedLevelIds.includes(worldStages[idx + 1])) ||
+          (idx === 4 &&
+            (snapshot.unlockedLevelIds.includes(`w${snapshot.worldId}_mg1`) ||
+              snapshot.unlockedLevelIds.includes(`w${snapshot.worldId}_choice`))));
       pip.classList.toggle('is-current', isCurrent);
       pip.classList.toggle('is-done', isDone);
     });
 
     if (this.movesLabelEl) {
       this.movesLabelEl.textContent = this.i18n.label(
-        snapshot.curseTriggered ? 'movesCursed' : 'movesInnocent'
+        snapshot.curseTriggered && !isRosyEternal ? 'movesCursed' : 'movesInnocent'
       );
     }
     if (this.movesValEl) {
-      this.movesValEl.textContent = String(snapshot.movesLeft);
+      this.movesValEl.textContent =
+        snapshot.eternalMode !== 'none' || snapshot.isSilentRuin ? '∞' : String(snapshot.movesLeft);
     }
     if (this.scoreLabelEl) {
       this.scoreLabelEl.textContent = this.i18n.label(
-        snapshot.curseTriggered ? 'scoreCursed' : 'scoreInnocent'
+        snapshot.curseTriggered && !isRosyEternal ? 'scoreCursed' : 'scoreInnocent'
       );
     }
     if (this.scoreValEl) {
-      this.scoreValEl.textContent = String(snapshot.score);
+      this.scoreValEl.textContent = isSilentEternal ? '—' : String(snapshot.score);
     }
     if (this.goalTextEl) {
-      this.goalTextEl.textContent = this.formatGoals(snapshot.levelId, snapshot.goals);
+      if (isSilentEternal) {
+        this.goalTextEl.textContent = this.i18n.t({
+          ar: 'اللوحة الصامتة — لا أحد يراقب',
+          en: 'Silent Board — No One Remains'
+        });
+      } else if (isRosyEternal) {
+        this.goalTextEl.textContent = this.i18n.t({
+          ar: 'الحلم الوردي — كل شيء جميل!',
+          en: 'Rosy Dream — Everything Is Lovely!'
+        });
+      } else {
+        this.goalTextEl.textContent = this.formatGoals(snapshot.levelId, snapshot.goals);
+      }
     }
     if (this.lowManaBadgeEl) {
-      this.lowManaBadgeEl.hidden = !snapshot.lowMana;
+      this.lowManaBadgeEl.hidden = !snapshot.lowMana || isSilentEternal;
       this.lowManaBadgeEl.textContent = this.i18n.label('lowManaWarning');
     }
 
@@ -220,7 +259,7 @@ export class HudOverlay {
     // Bottom ergonomic dock
     if (this.elixirBtn) {
       this.elixirBtn.textContent = `🧪 ${this.i18n.label('elixirBtn')} ×${v.elixirs}`;
-      this.elixirBtn.disabled = v.elixirs <= 0 || snapshot.isSilentRuin;
+      this.elixirBtn.disabled = v.elixirs <= 0 || snapshot.isSilentRuin || isSilentEternal;
     }
     if (this.spellLogBtn) {
       this.spellLogBtn.textContent = `📖 ${snapshot.discoveredSpellsCount}/${snapshot.totalSpellsCount}`;
@@ -346,6 +385,7 @@ export class HudOverlay {
     portraitCrackImg.hidden = true;
     portraitCrackImg.alt = '';
     portraitBox.append(portraitImg, portraitCrackImg);
+    this.portraitBoxEl = portraitBox;
     this.portraitImg = portraitImg;
     this.portraitCrackImg = portraitCrackImg;
 
@@ -432,14 +472,14 @@ export class HudOverlay {
 
     vitalsGrid.append(hp.cell, mana.cell, fatigue.cell);
 
-    // Compact 5-stage Chapter 1 progress strip (w1_l1..w1_l5)
+    // Compact 5-stage progress strip for current world (l1..l5)
     const chProgress = document.createElement('div');
     chProgress.id = 'hud-ch1-progress';
     chProgress.className = 'kol-ch-progress';
-    this.chapterPips = CH1_STAGES.map((stageId) => {
+    this.chapterPips = [1, 2, 3, 4, 5].map((n) => {
       const pip = document.createElement('span');
       pip.className = 'kol-ch-pip';
-      pip.dataset.stage = stageId;
+      pip.dataset.stage = `w1_l${n}`;
       chProgress.append(pip);
       return pip;
     });
@@ -561,29 +601,30 @@ export class HudOverlay {
     if (mode === 'paused') {
       title.textContent = this.i18n.t({ ar: 'إيقاف مؤقت', en: 'Paused' });
       body.textContent = this.i18n.t({
-        ar: 'حُفظ وقت الجلسة تلقائياً. يمكنك المتابعة أو فتح الإعدادات.',
-        en: 'Session timestamp saved automatically. Resume or open settings.'
+        ar: 'حُفظ وقت الجلسة تلقائياً. يمكنك المتابعة أو فتح خريطة العوالم.',
+        en: 'Session timestamp saved automatically. Resume or open the World Map.'
       });
       addBtn(this.i18n.label('continue'), this.callbacks.onResume, 'active');
       addBtn(this.i18n.label('retry'), this.callbacks.onRestart);
+      addBtn(this.i18n.t({ ar: 'خريطة العوالم', en: 'World Map' }), this.callbacks.onOpenWorldMap);
       addBtn(this.i18n.t({ ar: 'الإعدادات والمختبر', en: 'Settings & Lab' }), this.callbacks.onOpenSettings);
       addBtn(this.i18n.t({ ar: 'شاشة العنوان', en: 'Title Screen' }), this.callbacks.onReturnTitle);
     } else if (mode === 'level_complete') {
       title.textContent = this.i18n.t({ ar: 'اكتملت المرحلة!', en: 'Stage Complete!' });
       body.textContent = hasNextLevel
         ? this.i18n.t({
-            ar: 'انفتح المسار التالي داخل الحديقة الوردية.',
-            en: 'The next stage of the Rose Garden is unlocked.'
+            ar: 'انفتحت المحطة التالية في مساركِ عبر المملكة.',
+            en: 'The next station on your journey through the realm is unlocked.'
           })
         : this.i18n.t({
-            ar: 'أتممتَ جميع مراحل بوابة النسخة الخشنة (w1_l1 إلى w1_l5)! يمكنك الإعادة أو تجربة الإعدادات.',
-            en: 'You completed all Rough Prototype Gate stages (w1_l1–w1_l5)! Replay or test in Settings.'
+            ar: 'أتممتِ هذه المحطة! يمكنكِ العودة لخريطة العوالم أو الإعادة.',
+            en: 'Stage cleared! Return to the World Map or replay.'
           });
       if (hasNextLevel) {
         addBtn(this.i18n.label('next'), this.callbacks.onNextLevel, 'active');
       }
+      addBtn(this.i18n.t({ ar: 'خريطة العوالم', en: 'World Map' }), this.callbacks.onOpenWorldMap);
       addBtn(this.i18n.label('retry'), this.callbacks.onRestart);
-      addBtn(this.i18n.t({ ar: 'شاشة العنوان', en: 'Title Screen' }), this.callbacks.onReturnTitle);
     } else if (mode === 'stage_collapse') {
       title.textContent = this.i18n.label('collapseTitle');
       body.textContent = this.i18n.label('collapseBody');
@@ -594,6 +635,7 @@ export class HudOverlay {
         );
       }
       addBtn(this.i18n.label('retry'), this.callbacks.onRestart, 'active');
+      addBtn(this.i18n.t({ ar: 'خريطة العوالم', en: 'World Map' }), this.callbacks.onOpenWorldMap);
       addBtn(this.i18n.t({ ar: 'شاشة العنوان', en: 'Title Screen' }), this.callbacks.onReturnTitle);
     } else if (mode === 'game_over_silent') {
       title.textContent = this.i18n.t({
@@ -631,6 +673,10 @@ export class HudOverlay {
       if (g.goal.kind === 'collect_element' && g.goal.element) {
         const name = this.i18n.t(ELEMENT_BY_ID[g.goal.element].name);
         return `${name} ${g.current}/${g.target}`;
+      }
+      if (g.goal.kind === 'clear_obstacle' && g.goal.obstacle && g.goal.obstacle !== 'none') {
+        const obName = this.i18n.t(OBSTACLE_LABELS[g.goal.obstacle]);
+        return `${obName} ${g.current}/${g.target}`;
       }
       return `${g.current}/${g.target}`;
     });

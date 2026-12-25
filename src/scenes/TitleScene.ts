@@ -385,7 +385,7 @@ export class TitleScene extends Phaser.Scene {
     this.services.audio.unlock();
     this.services.audio.playUiClick();
     this.services.audio.startMusic();
-    this.scene.start('Match3Scene', { levelId: this.services.saveData.currentLevelId });
+    this.scene.start('WorldMapScene');
   };
 
   private cleanup(): void {

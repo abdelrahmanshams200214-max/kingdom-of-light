@@ -1,9 +1,12 @@
 import Phaser from 'phaser';
 import {
   ELEMENTS,
+  findCampaignNode,
   GAME_CENTER_X,
   GAME_HEIGHT,
   GAME_WIDTH,
+  getMiniGameSceneKey,
+  getNextCampaignNode,
   getWorldConfig,
   LIVE_LINES,
   STORY_DIALOGUES,
@@ -32,12 +35,15 @@ import type {
   AppState,
   BoardPhase,
   ElementType,
+  EndingId,
+  EternalMode,
   LevelConfig,
   Match3OverlayMode,
   ObstacleType,
   PortraitKey,
   SpecialType,
-  StoryChoiceOption
+  StoryChoiceOption,
+  WorldConfig
 } from '../types/gameTypes';
 import { HudOverlay, type GoalProgressItem } from '../ui/HudOverlay';
 import { SpellLogModal } from '../ui/SpellLogModal';
@@ -55,7 +61,10 @@ const BOARD_LEFT = BOARD_CENTER_X - BOARD_PX / 2; // 28
 const BOARD_TOP = BOARD_CENTER_Y - BOARD_PX / 2; // 218
 const SWIPE_THRESHOLD_PX = 14;
 
-const W1_MATCH3_LEVEL_IDS = ['w1_l1', 'w1_l2', 'w1_l3', 'w1_l4', 'w1_l5'];
+const ROSY_DREAM_WHISPER = {
+  ar: 'كل شيء جميل في مملكة النور! لا تنظر خلف الجدار...',
+  en: 'Everything is lovely in the Kingdom of Light! Do not look behind the wall...'
+};
 
 interface PooledParticle {
   sprite: Phaser.GameObjects.Image;
@@ -86,10 +95,13 @@ interface AmbientMote {
 export interface Match3SceneInitData {
   levelId?: string;
   openW1Choice?: boolean;
+  openChoiceLevelId?: string;
+  eternalMode?: EternalMode;
 }
 
 export class Match3Scene extends Phaser.Scene {
   private services!: GameRuntimeServices;
+  private currentWorld!: WorldConfig;
   private currentLevel!: LevelConfig;
   private spawner!: WeightedSpawner;
   private board!: BoardModel;
@@ -99,6 +111,7 @@ export class Match3Scene extends Phaser.Scene {
   private appState: AppState = 'PLAYING_MATCH3';
   private boardPhase: BoardPhase = 'IDLE';
   private overlayMode: Match3OverlayMode = 'none';
+  private eternalMode: EternalMode = 'none';
   private silentContinueMode = false;
 
   private movesLeft = 25;
@@ -148,7 +161,8 @@ export class Match3Scene extends Phaser.Scene {
   private nextGlitchIntervalSec = 10;
   private activeTimers: Phaser.Time.TimerEvent[] = [];
   private sceneDisposed = false;
-  private openW1ChoiceOnCreate = false;
+  private openChoiceLevelIdOnCreate: string | null = null;
+  private rosyWhisperMoveCounter = 0;
 
   constructor() {
     super({ key: 'Match3Scene' });
@@ -156,12 +170,23 @@ export class Match3Scene extends Phaser.Scene {
 
   public init(data?: Match3SceneInitData): void {
     this.services = this.game.registry.get(REGISTRY_SERVICES_KEY) as GameRuntimeServices;
-    this.openW1ChoiceOnCreate = Boolean(data?.openW1Choice);
+    this.eternalMode = data?.eternalMode ?? 'none';
+    this.openChoiceLevelIdOnCreate =
+      data?.openChoiceLevelId ?? (data?.openW1Choice ? 'w1_choice' : null);
+
     const requestedId = data?.levelId ?? this.services.saveData.currentLevelId;
-    this.currentLevel = this.resolveW1Level(requestedId);
-    this.services.saveData.currentLevelId = this.currentLevel.id;
-    this.services.saveData.currentWorldId = 1;
-    this.services.saveSystem.save(this.services.saveData);
+    const resolved = this.resolveCampaignMatch3Level(requestedId);
+    this.currentWorld = resolved.world;
+    this.currentLevel = resolved.level;
+
+    if (this.eternalMode === 'none') {
+      this.services.saveData.currentLevelId = this.currentLevel.id;
+      this.services.saveData.currentWorldId = this.currentWorld.worldId;
+      if (this.currentWorld.worldId >= 2) {
+        this.services.saveData.curseTriggered = true;
+      }
+      this.services.saveSystem.save(this.services.saveData);
+    }
   }
 
   public create(): void {
@@ -170,6 +195,7 @@ export class Match3Scene extends Phaser.Scene {
     this.glitchElapsedSec = 0;
     this.nextGlitchIntervalSec = 9 + Math.random() * 3;
     this.petalsFrozen = false;
+    this.rosyWhisperMoveCounter = 0;
     this.activeTimers = [];
     this.pieceViews.clear();
     this.obstacleViews.clear();
@@ -177,7 +203,9 @@ export class Match3Scene extends Phaser.Scene {
     this.particlePool = [];
     this.floatTextPool = [];
     this.ambientMotes = [];
-    this.silentContinueMode = this.services.story.isPermanentDeath();
+    this.silentContinueMode =
+      this.eternalMode === 'silent_empty' ||
+      (this.eternalMode === 'none' && this.services.story.isPermanentDeath());
 
     this.appState = 'PLAYING_MATCH3';
     this.boardPhase = 'IDLE';
@@ -190,11 +218,18 @@ export class Match3Scene extends Phaser.Scene {
     this.initPools();
     this.mountOverlays();
     this.setupInputs();
-    this.startLevelState(this.currentLevel, !this.openW1ChoiceOnCreate);
+    this.startLevelState(
+      this.currentWorld,
+      this.currentLevel,
+      !this.openChoiceLevelIdOnCreate && this.eternalMode === 'none'
+    );
 
-    if (this.openW1ChoiceOnCreate) {
-      this.openW1ChoiceOnCreate = false;
-      this.openChapter1Choice();
+    if (this.openChoiceLevelIdOnCreate) {
+      const chId = this.openChoiceLevelIdOnCreate;
+      this.openChoiceLevelIdOnCreate = null;
+      this.openChapterChoice(chId);
+    } else if (this.eternalMode === 'rosy_dream') {
+      this.hud.showBark(ROSY_DREAM_WHISPER, true, 4200);
     }
 
     this.unsubscribeI18n = this.services.i18n.subscribe(() => {
@@ -310,10 +345,20 @@ export class Match3Scene extends Phaser.Scene {
     }
   }
 
-  private resolveW1Level(levelId: string): LevelConfig {
-    const w1 = WORLDS[0];
-    const match = w1.levels.find((l) => l.id === levelId && l.type === 'match3');
-    return match ?? w1.levels[0];
+  private resolveCampaignMatch3Level(levelId: string): { world: WorldConfig; level: LevelConfig } {
+    const node = findCampaignNode(levelId);
+    if (node && node.level.type === 'match3') {
+      return { world: node.world, level: node.level };
+    }
+    if (node) {
+      const match3InWorld = node.world.levels.find((l) => l.type === 'match3');
+      if (match3InWorld) return { world: node.world, level: match3InWorld };
+    }
+    return { world: WORLDS[0], level: WORLDS[0].levels[0] };
+  }
+
+  private hexToInt(hex: string): number {
+    return Phaser.Display.Color.HexStringToColor(hex).color;
   }
 
   private cellToWorld(row: number, col: number): { x: number; y: number } {
@@ -363,25 +408,63 @@ export class Match3Scene extends Phaser.Scene {
 
   private applyAtmosphereTheme(): void {
     const { saveData, story } = this.services;
-    const isSilent = story.isPermanentDeath();
-    const isCursed = saveData.curseTriggered || isSilent;
-    const world2 = getWorldConfig(2);
+    const isSilent = this.eternalMode === 'silent_empty' || (this.eternalMode === 'none' && story.isPermanentDeath());
+    const isRosyDream = this.eternalMode === 'rosy_dream';
+    const isWorld1Innocent = this.currentWorld.worldId === 1 && !saveData.curseTriggered && !isSilent;
 
-    const bgHex = isSilent ? '#141414' : isCursed ? world2.palette.bg : '#FCE7F3';
+    let bgHex: string;
+    let panelFill: number;
+    let borderCol: number;
+    let tileA: number;
+    let tileB: number;
+    let circleTint: number;
+    let circleAlpha: number;
+
+    if (isSilent) {
+      bgHex = '#141414';
+      panelFill = 0x1f1f22;
+      borderCol = 0x52525b;
+      tileA = 0x27272a;
+      tileB = 0x1c1c1f;
+      circleTint = 0x52525b;
+      circleAlpha = 0.16;
+    } else if (isRosyDream) {
+      bgHex = '#FF9CE3';
+      panelFill = 0xffc2f0;
+      borderCol = 0xff1493;
+      tileA = 0xffd6f4;
+      tileB = 0xffb3ea;
+      circleTint = 0xff1493;
+      circleAlpha = 0.44;
+    } else if (isWorld1Innocent) {
+      bgHex = this.currentWorld.palette.bg;
+      panelFill = this.hexToInt(this.currentWorld.palette.panel);
+      borderCol = 0xf472b6;
+      tileA = 0xfce7f3;
+      tileB = 0xffe4e6;
+      circleTint = 0xec4899;
+      circleAlpha = 0.3;
+    } else {
+      const palette =
+        this.currentWorld.worldId === 1 ? getWorldConfig(2).palette : this.currentWorld.palette;
+      bgHex = palette.bg;
+      panelFill = this.hexToInt(palette.panel);
+      borderCol = this.hexToInt(palette.accent);
+      tileA = this.hexToInt(palette.bg);
+      tileB = this.hexToInt(palette.panel);
+      circleTint = this.hexToInt(palette.corrupted);
+      circleAlpha = 0.4;
+    }
+
     this.cameras.main.setBackgroundColor(bgHex);
 
     if (this.magicCircle) {
-      this.magicCircle.setTint(isSilent ? 0x52525b : isCursed ? 0xbe123c : 0xec4899);
-      this.magicCircle.setAlpha(isSilent ? 0.2 : isCursed ? 0.42 : 0.3);
+      this.magicCircle.setTint(circleTint);
+      this.magicCircle.setAlpha(circleAlpha);
     }
 
     if (this.boardPanel) {
       this.boardPanel.clear();
-      const panelFill = isSilent ? 0x1f1f22 : isCursed ? 0x292524 : 0xfff1f2;
-      const borderCol = isSilent ? 0x52525b : isCursed ? 0xb45309 : 0xf472b6;
-      const tileA = isSilent ? 0x27272a : isCursed ? 0x1c1917 : 0xfce7f3;
-      const tileB = isSilent ? 0x1c1c1f : isCursed ? 0x26211e : 0xffe4e6;
-
       this.boardPanel.fillStyle(panelFill, 0.92);
       this.boardPanel.fillRoundedRect(BOARD_LEFT - 4, BOARD_TOP - 4, BOARD_PX + 8, BOARD_PX + 8, 10);
       this.boardPanel.lineStyle(2, borderCol, 0.78);
@@ -406,6 +489,14 @@ export class Match3Scene extends Phaser.Scene {
   private updateSoulDesaturation(): void {
     if (!this.colorMatrixFx) return;
     this.colorMatrixFx.reset();
+    if (this.eternalMode === 'rosy_dream') {
+      this.colorMatrixFx.saturate(0.35);
+      return;
+    }
+    if (this.eternalMode === 'silent_empty') {
+      this.colorMatrixFx.saturate(-1);
+      return;
+    }
     const soul = this.services.story.getState().soul;
     const offset = this.juice.getSoulSaturationOffset(soul);
     if (offset < -0.01) {
@@ -417,7 +508,13 @@ export class Match3Scene extends Phaser.Scene {
     for (const m of this.ambientMotes) m.sprite.destroy();
     this.ambientMotes = [];
 
-    const isCursed = this.services.saveData.curseTriggered || this.services.story.isPermanentDeath();
+    const isRosy = this.eternalMode === 'rosy_dream';
+    const isCursed =
+      !isRosy &&
+      (this.currentWorld.worldId > 1 ||
+        this.services.saveData.curseTriggered ||
+        this.services.story.isPermanentDeath() ||
+        this.eternalMode === 'silent_empty');
     const key = isCursed ? 'ash_flake' : 'petal_pink';
     const count = this.services.saveData.settings.reducedMotion ? 5 : 12;
 
@@ -544,13 +641,17 @@ export class Match3Scene extends Phaser.Scene {
         onToggleLanguage: this.handleToggleLanguage,
         onToggleMute: this.handleToggleMute,
         onOpenSettings: this.handleOpenSettings,
+        onOpenWorldMap: () => this.scene.start('WorldMapScene'),
         onResume: () => this.setOverlayMode('none'),
         onRestart: () => this.instantRestartLevel(),
         onNextLevel: () => this.advanceToNextLevel(),
         onReturnTitle: () => this.scene.start('TitleScene'),
         onContinueSilent: () => {
+          this.eternalMode = 'silent_empty';
           this.silentContinueMode = true;
           this.setOverlayMode('none');
+          this.applyAtmosphereTheme();
+          this.syncHud();
         },
         onResetSave: () => this.handleResetSave()
       },
@@ -589,13 +690,20 @@ export class Match3Scene extends Phaser.Scene {
     this.input.keyboard?.on('keydown', this.onKeyDown, this);
   }
 
-  private startLevelState(level: LevelConfig, playIntroDialogue: boolean): void {
+  private startLevelState(world: WorldConfig, level: LevelConfig, playIntroDialogue: boolean): void {
     this.clearTimersAndTweens();
     this.clearHint();
 
+    this.currentWorld = world;
     this.currentLevel = level;
-    this.services.saveData.currentLevelId = level.id;
-    this.services.saveSystem.save(this.services.saveData);
+    if (this.eternalMode === 'none') {
+      this.services.saveData.currentWorldId = world.worldId;
+      this.services.saveData.currentLevelId = level.id;
+      if (world.worldId >= 2) {
+        this.services.saveData.curseTriggered = true;
+      }
+      this.services.saveSystem.save(this.services.saveData);
+    }
 
     this.movesLeft = level.movesLimit ?? 22;
     this.score = 0;
@@ -633,40 +741,55 @@ export class Match3Scene extends Phaser.Scene {
       ],
       consecutiveFails: this.services.saveData.consecutiveFailsByLevel[level.id] ?? 0,
       goalElements,
-      bloodDebugEnabled: this.services.saveData.bloodDebugEnabled
+      bloodDebugEnabled: this.services.saveData.bloodDebugEnabled,
+      bloodSpawnRatio: level.bloodSpawnWeight
     });
 
     this.board = new BoardModel(this.spawner, {
       rows: level.rows ?? BOARD_ROWS,
       cols: level.cols ?? BOARD_COLS,
-      obstacles: level.obstacles ?? [],
-      hasQuestionBox: level.hasQuestionBox,
+      obstacles: this.eternalMode !== 'none' ? [] : (level.obstacles ?? []),
+      hasQuestionBox: this.eternalMode !== 'none' ? false : level.hasQuestionBox,
       questionBoxPos: level.questionBoxPos,
       questionBoxHitsRequired: level.questionBoxHitsRequired
     });
 
     this.applyAtmosphereTheme();
+    this.createAmbientMotes();
     this.rebuildBoardSprites();
     this.setupGoldenButterflyForLevel(level);
     this.triggerFirstShadowGlimpse(level);
     this.syncHud();
 
-    // Ensure appropriate ambient music mode
-    const worldCfg = getWorldConfig(1);
-    if (this.services.story.isPermanentDeath()) {
-      this.services.audio.playWindEmpty();
-    } else if (this.services.saveData.curseTriggered) {
-      this.services.audio.setMusicMode('cursed_minor', 0.85, 0.22);
+    // Dynamic world palette & audio (with slight sanity slowdown when sanity < 50)
+    const sanitySlowdown = this.services.story.getState().sanity < 50 ? 0.92 : 1.0;
+    if (this.eternalMode === 'silent_empty' || this.services.story.isPermanentDeath()) {
+      this.services.audio.setMusicMode('wind_empty', 1.0, 0);
+      this.services.audio.startMusic();
+    } else if (this.eternalMode === 'rosy_dream') {
+      this.services.audio.setMusicMode('innocent_major', 1.18, 0.12);
+      this.services.audio.startMusic();
+    } else if (world.worldId === 1 && this.services.saveData.curseTriggered) {
+      this.services.audio.setMusicMode('cursed_minor', 0.9 * sanitySlowdown, 0.22);
     } else {
-      this.services.audio.setMusicMode(worldCfg.audio.mode, 1.0, 0);
+      this.services.audio.setMusicMode(
+        world.audio.mode,
+        world.audio.tempoMultiplier * sanitySlowdown,
+        world.audio.droneVolume
+      );
     }
 
-    if (this.services.offlineRecovery.isStillExhaustedNextDay) {
+    if (this.eternalMode === 'none' && this.services.offlineRecovery.isStillExhaustedNextDay) {
       this.services.offlineRecovery.isStillExhaustedNextDay = false;
       this.hud.showBark(LIVE_LINES.nextDayStillTired[0], false, 4000);
     }
 
-    if (playIntroDialogue && level.storyTriggerBefore && STORY_DIALOGUES[level.storyTriggerBefore]) {
+    if (
+      playIntroDialogue &&
+      this.eternalMode === 'none' &&
+      level.storyTriggerBefore &&
+      STORY_DIALOGUES[level.storyTriggerBefore]
+    ) {
       this.openStoryDialogue(level.storyTriggerBefore);
     }
   }
@@ -677,7 +800,7 @@ export class Match3Scene extends Phaser.Scene {
       this.services.vitals.reviveForRetry();
       this.services.saveSystem.save(this.services.saveData);
     }
-    this.startLevelState(this.currentLevel, false);
+    this.startLevelState(this.currentWorld, this.currentLevel, false);
   }
 
   private rebuildBoardSprites(): void {
@@ -962,11 +1085,18 @@ export class Match3Scene extends Phaser.Scene {
     }
 
     // Valid move! Apply move cost ONCE per player move (NOT per Cascade!)
-    if (!this.silentContinueMode) {
+    if (this.eternalMode === 'none' && !this.silentContinueMode) {
       this.movesLeft = Math.max(0, this.movesLeft - 1);
     }
     const manaBeforeMove = this.services.vitals.getState().mana;
-    this.services.vitals.recordNormalMove(false);
+    if (this.eternalMode === 'none') {
+      this.services.vitals.recordNormalMove(false);
+    } else if (this.eternalMode === 'rosy_dream') {
+      this.rosyWhisperMoveCounter += 1;
+      if (this.rosyWhisperMoveCounter % 2 === 1) {
+        this.hud.showBark(ROSY_DREAM_WHISPER, true, 3200);
+      }
+    }
 
     this.boardPhase = 'RESOLVING';
     let questionBoxShatteredNow = false;
@@ -990,7 +1120,7 @@ export class Match3Scene extends Phaser.Scene {
 
     // 2-Rune Altar & Magic Synthesis (ONCE per player move!)
     this.boardPhase = 'SYNTHESIS_CAST';
-    if (swapResult.primaryElement && !this.silentContinueMode) {
+    if (swapResult.primaryElement && this.eternalMode === 'none' && !this.silentContinueMode) {
       const magicRes = this.magicEngine.processPlayerMove({
         primaryElement: swapResult.primaryElement,
         maxMatchLength: swapResult.maxMatchLength,
@@ -1201,21 +1331,26 @@ export class Match3Scene extends Phaser.Scene {
 
   private async animateResolutionStep(step: ResolutionStep): Promise<void> {
     const reduced = this.services.saveData.settings.reducedMotion;
-    this.services.audio.playMatchPop(step.comboStep);
+    const isSilentEternal = this.eternalMode === 'silent_empty';
+    if (!isSilentEternal) {
+      this.services.audio.playMatchPop(step.comboStep);
+    }
 
-    if (step.specialComboType) {
+    if (step.specialComboType && !isSilentEternal) {
       this.triggerImpactJuice(40, 110, 0.005);
     }
 
-    // Pop cleared pieces & burst particles (<= 12 per match)
+    // Pop cleared pieces & burst particles (<= 12 per match; suppressed in silent_empty)
     const perPieceParticles = Math.max(2, Math.floor(12 / Math.max(1, step.clearedCells.length)));
     for (const cleared of step.clearedCells) {
       const view = this.pieceViews.get(cleared.pieceId);
       const pos = this.cellToWorld(cleared.row, cleared.col);
-      this.spawnBurstParticles(pos.x, pos.y, '#fef08a', perPieceParticles);
+      if (!isSilentEternal) {
+        this.spawnBurstParticles(pos.x, pos.y, '#fef08a', perPieceParticles);
+      }
       if (view) {
         this.pieceViews.delete(cleared.pieceId);
-        if (reduced) {
+        if (reduced || isSilentEternal) {
           view.destroy();
         } else {
           this.tweens.add({
@@ -1230,7 +1365,7 @@ export class Match3Scene extends Phaser.Scene {
       }
     }
 
-    if (step.clearedCells.length > 0 && step.scoreFromMatches > 0) {
+    if (!isSilentEternal && step.clearedCells.length > 0 && step.scoreFromMatches > 0) {
       const first = step.clearedCells[0];
       const w = this.cellToWorld(first.row, first.col);
       this.spawnFloatingText(w.x, w.y, `+${step.scoreFromMatches}`, '#fef08a');
@@ -1383,18 +1518,16 @@ export class Match3Scene extends Phaser.Scene {
   }
 
   private async evaluatePostMoveState(questionBoxShatteredNow: boolean): Promise<void> {
-    if (this.silentContinueMode) {
+    if (this.eternalMode !== 'none' || this.silentContinueMode) {
       return;
     }
 
     const { vitals, story, saveData, saveSystem } = this.services;
 
-    // 1. Check permanent death first (after Mother's Echo already spent or deaths >= 12)
+    // 1. Check permanent death first (immediate EndingScene in ANY world!)
     if (story.isPermanentDeath()) {
-      this.services.audio.playWindEmpty();
-      this.applyAtmosphereTheme();
-      this.syncHud();
-      this.setOverlayMode('game_over_silent');
+      saveSystem.save(saveData);
+      this.scene.start('EndingScene', { endingId: 'ending_death_silent' });
       return;
     }
 
@@ -1409,11 +1542,9 @@ export class Match3Scene extends Phaser.Scene {
           saveData.rewardedLevelIds
         );
       }
-      const nextId = this.getNextW1LevelId();
-      if (nextId && !saveData.unlockedLevelIds.includes(nextId)) {
-        saveData.unlockedLevelIds.push(nextId);
-      } else if (this.currentLevel.id === 'w1_l5' && !saveData.unlockedLevelIds.includes('w1_choice')) {
-        saveData.unlockedLevelIds.push('w1_choice');
+      const nextNode = getNextCampaignNode(this.currentLevel.id);
+      if (nextNode && !saveData.unlockedLevelIds.includes(nextNode.level.id)) {
+        saveData.unlockedLevelIds.push(nextNode.level.id);
       }
       saveSystem.save(saveData);
       this.syncHud();
@@ -1448,10 +1579,7 @@ export class Match3Scene extends Phaser.Scene {
       }
 
       if (collapseRes.isPermanentDeath) {
-        this.services.audio.playWindEmpty();
-        this.applyAtmosphereTheme();
-        this.syncHud();
-        this.setOverlayMode('game_over_silent');
+        this.scene.start('EndingScene', { endingId: 'ending_death_silent' });
       } else {
         this.syncHud();
         this.setOverlayMode('stage_collapse');
@@ -1500,44 +1628,49 @@ export class Match3Scene extends Phaser.Scene {
     }
   }
 
-  private getNextW1LevelId(): string | null {
-    const idx = W1_MATCH3_LEVEL_IDS.indexOf(this.currentLevel.id);
-    if (idx < 0 || idx >= W1_MATCH3_LEVEL_IDS.length - 1) return null;
-    return W1_MATCH3_LEVEL_IDS[idx + 1];
-  }
-
   private advanceToNextLevel(): void {
     this.services.audio.playUiClick();
-    if (this.currentLevel.id === 'w1_l5') {
-      this.launchMiniGame('w1_mg1', 'w1_choice');
+    const nextNode = getNextCampaignNode(this.currentLevel.id);
+    if (!nextNode) {
+      this.scene.start('WorldMapScene');
       return;
     }
-    const nextId = this.getNextW1LevelId();
-    if (!nextId) return;
-    this.startLevelState(this.resolveW1Level(nextId), true);
+    if (nextNode.level.type === 'minigame') {
+      this.launchMiniGame(
+        nextNode.level.id as 'w1_mg1' | 'w2_mg1' | 'w3_mg1' | 'w4_mg1',
+        'story_choice',
+        `w${nextNode.world.worldId}_choice`
+      );
+      return;
+    }
+    if (nextNode.level.type === 'story_choice') {
+      this.openChapterChoice(nextNode.level.id);
+      return;
+    }
+    this.startLevelState(nextNode.world, nextNode.level, true);
   }
 
   private launchMiniGame(
     miniGameLevelId: 'w1_mg1' | 'w2_mg1' | 'w3_mg1' | 'w4_mg1',
-    returnTo: 'match3' | 'w1_choice' = 'match3'
+    returnTo: 'match3' | 'story_choice' | 'world_map' = 'match3',
+    choiceLevelId?: string
   ): void {
-    const sceneMap: Record<'w1_mg1' | 'w2_mg1' | 'w3_mg1' | 'w4_mg1', string> = {
-      w1_mg1: 'ProtectDrawScene',
-      w2_mg1: 'DigPathScene',
-      w3_mg1: 'TangledChainsScene',
-      w4_mg1: 'MirrorTrapScene'
-    };
+    const sceneKey = getMiniGameSceneKey(miniGameLevelId);
     this.services.audio.playUiClick();
-    this.scene.start(sceneMap[miniGameLevelId], {
+    this.scene.start(sceneKey, {
       levelId: miniGameLevelId,
       returnTo,
-      returnLevelId: this.currentLevel.id
+      returnLevelId: this.currentLevel.id,
+      choiceLevelId: choiceLevelId ?? miniGameLevelId.replace('_mg1', '_choice')
     });
   }
 
-  private openChapter1Choice(): void {
-    const choiceLevel = WORLDS[0].levels.find((l) => l.id === 'w1_choice');
+  private openChapterChoice(choiceLevelId: string): void {
+    const node = findCampaignNode(choiceLevelId);
+    const targetWorld = node?.world ?? WORLDS[0];
+    const choiceLevel = node?.level ?? WORLDS[0].levels.find((l) => l.id === 'w1_choice');
     const allOptions = choiceLevel?.choices ?? [];
+    if (!choiceLevel) return;
 
     this.hud.clearStatusModal();
     this.spellLogModal.close();
@@ -1547,57 +1680,102 @@ export class Match3Scene extends Phaser.Scene {
     this.appState = 'STORY_CHOICE';
     this.overlayMode = 'story_choice';
 
-    const previousOptionId = this.services.saveData.chapterChoicesMade.w1_choice ?? null;
+    const previousOptionId = this.services.saveData.chapterChoicesMade[choiceLevel.id] ?? null;
 
     const callbacks = {
       onSelectOption: (option: StoryChoiceOption) => {
         this.services.audio.unlock();
         this.services.audio.playUiClick();
 
-        this.services.story.applyChoiceOption(
+        const choiceRes = this.services.story.applyChoiceOption(
           option,
-          'w1_choice',
+          choiceLevel.id,
           this.services.saveData.chapterChoicesMade,
           allOptions
         );
 
-        if (!this.services.saveData.unlockedLevelIds.includes('w1_choice')) {
-          this.services.saveData.unlockedLevelIds.push('w1_choice');
+        if (!this.services.saveData.unlockedLevelIds.includes(choiceLevel.id)) {
+          this.services.saveData.unlockedLevelIds.push(choiceLevel.id);
+        }
+
+        if (choiceRes.motherEcho.triggered) {
+          this.services.vitals.restoreAfterMotherEcho(choiceRes.motherEcho.restoreHp);
+        }
+
+        // Permanent death overrides immediately in ANY world
+        if (choiceRes.isPermanentDeath || this.services.story.isPermanentDeath()) {
+          this.services.saveSystem.save(this.services.saveData);
+          this.storyChoiceOverlay.close();
+          this.scene.start('EndingScene', { endingId: 'ending_death_silent' });
+          return;
+        }
+
+        // Final World 4 decision triggers EndingScene via StorySystem.evaluateEnding()
+        if (choiceLevel.id === 'w4_choice') {
+          this.services.saveSystem.save(this.services.saveData);
+          this.storyChoiceOverlay.close();
+          const endingId = this.services.story.evaluateEnding();
+          this.scene.start('EndingScene', { endingId });
+          return;
+        }
+
+        // Worlds 1..3 unlock the next world's opening stage and present chapter transition card
+        const nextNode = getNextCampaignNode(choiceLevel.id);
+        const nextWorld = nextNode?.world ?? null;
+        if (nextNode) {
+          if (!this.services.saveData.unlockedLevelIds.includes(nextNode.level.id)) {
+            this.services.saveData.unlockedLevelIds.push(nextNode.level.id);
+          }
+          this.services.saveData.currentWorldId = nextNode.world.worldId;
+          this.services.saveData.currentLevelId = nextNode.level.id;
         }
         this.services.saveSystem.save(this.services.saveData);
         this.syncHud();
 
         this.overlayMode = 'chapter_complete';
-        const isSilent = this.services.story.isPermanentDeath();
         const portraitKey = this.services.story.getPortraitKey({
           curseTriggered: this.services.saveData.curseTriggered,
-          endingId: isSilent ? 'ending_death_silent' : null,
           fatigue: this.services.vitals.getState().fatigue,
           hp: this.services.vitals.getState().hp
         });
 
         this.storyChoiceOverlay.showChapterComplete(
           {
+            worldId: targetWorld.worldId,
+            completedWorldName: targetWorld.name,
+            nextWorldName: nextWorld?.name ?? null,
             portraitKey,
             crackLevel: this.services.story.getPortraitCrackLevel(),
             discoveredSpells: this.services.spellLog.getDiscoveredCount(),
             totalSpells: this.services.spellLog.getTotalRulesCount(),
             chosenOptionLabel: option.label
           },
-          callbacks
+          {
+            ...callbacks,
+            onNextWorld: nextNode
+              ? () => {
+                  this.services.audio.playUiClick();
+                  this.startLevelState(nextNode.world, nextNode.level, true);
+                }
+              : undefined
+          }
         );
+      },
+      onOpenWorldMap: () => {
+        this.services.audio.playUiClick();
+        this.scene.start('WorldMapScene');
       },
       onReturnTitle: () => {
         this.services.audio.playUiClick();
         this.scene.start('TitleScene');
       },
-      onReplayChapter1: () => {
+      onReplayWorld: () => {
         this.services.audio.playUiClick();
-        this.startLevelState(this.resolveW1Level('w1_l1'), true);
+        this.startLevelState(targetWorld, targetWorld.levels[0], true);
       }
     };
 
-    this.storyChoiceOverlay.openW1Choice(previousOptionId, callbacks);
+    this.storyChoiceOverlay.openChoice(targetWorld.worldId, choiceLevel.id, previousOptionId, callbacks);
   }
 
   private setupGoldenButterflyForLevel(level: LevelConfig): void {
@@ -1799,7 +1977,7 @@ export class Match3Scene extends Phaser.Scene {
       return;
     }
     if (mode === 'paused' || mode === 'level_complete' || mode === 'stage_collapse' || mode === 'game_over_silent') {
-      const hasNextStage = this.getNextW1LevelId() !== null || this.currentLevel.id === 'w1_l5';
+      const hasNextStage = getNextCampaignNode(this.currentLevel.id) !== null;
       this.hud.showStatusModal(mode, hasNextStage);
     }
   }
@@ -1807,16 +1985,23 @@ export class Match3Scene extends Phaser.Scene {
   private syncHud(): void {
     if (!this.hud) return;
     const { saveData, vitals, story, spellLog, audio } = this.services;
-    const isSilent = story.isPermanentDeath();
+    const isSilent = this.eternalMode === 'silent_empty' || story.isPermanentDeath();
     const portraitKey = story.getPortraitKey({
       curseTriggered: saveData.curseTriggered,
-      endingId: isSilent ? 'ending_death_silent' : null,
+      endingId:
+        this.eternalMode === 'rosy_dream'
+          ? 'ending_rosy_delusion'
+          : isSilent
+            ? 'ending_death_silent'
+            : null,
       fatigue: vitals.getState().fatigue,
       hp: vitals.getState().hp
     });
 
     this.hud.update({
+      worldId: this.currentWorld.worldId,
       levelId: this.currentLevel.id,
+      eternalMode: this.eternalMode,
       movesLeft: this.movesLeft,
       score: this.score,
       goals: this.computeGoalProgress(),
@@ -1907,7 +2092,13 @@ export class Match3Scene extends Phaser.Scene {
         this.services.saveSystem.save(this.services.saveData);
       },
       onJumpLevel: (levelId: string) => {
-        this.startLevelState(this.resolveW1Level(levelId), true);
+        this.eternalMode = 'none';
+        this.silentContinueMode = false;
+        const resolved = this.resolveCampaignMatch3Level(levelId);
+        if (!this.services.saveData.unlockedLevelIds.includes(resolved.level.id)) {
+          this.services.saveData.unlockedLevelIds.push(resolved.level.id);
+        }
+        this.startLevelState(resolved.world, resolved.level, true);
       },
       onSimulate24h: () => {
         const v = this.services.vitals.getState();
@@ -1941,11 +2132,17 @@ export class Match3Scene extends Phaser.Scene {
         this.services.saveSystem.save(this.services.saveData);
         this.syncHud();
       },
-      onOpenW1Choice: () => {
-        this.openChapter1Choice();
+      onOpenWorldMap: () => {
+        this.scene.start('WorldMapScene');
+      },
+      onOpenChoice: (choiceLevelId: string) => {
+        this.openChapterChoice(choiceLevelId);
       },
       onLaunchMiniGame: (mgId) => {
-        this.launchMiniGame(mgId, mgId === 'w1_mg1' ? 'w1_choice' : 'match3');
+        this.launchMiniGame(mgId, 'story_choice', mgId.replace('_mg1', '_choice'));
+      },
+      onPreviewEnding: (endingId: EndingId) => {
+        this.scene.start('EndingScene', { endingId, isPreview: true });
       },
       onResetSave: () => this.handleResetSave()
     });

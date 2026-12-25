@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, WORLDS } from '../config/balance';
+import { GAME_HEIGHT, GAME_WIDTH, getNextCampaignNode, WORLDS } from '../config/balance';
 import { REGISTRY_SERVICES_KEY, type GameRuntimeServices } from '../scenes/BootScene';
 import type { AppState, LevelConfig, LocalizedText, WorldConfig } from '../types/gameTypes';
 
@@ -7,8 +7,9 @@ export type MiniGamePhase = 'INTRO' | 'PLAYING' | 'PAUSED' | 'WON' | 'LOST';
 
 export interface MiniGameInitData {
   levelId: string;
-  returnTo?: 'match3' | 'w1_choice';
+  returnTo?: 'match3' | 'story_choice' | 'world_map' | 'w1_choice';
   returnLevelId?: string;
+  choiceLevelId?: string;
 }
 
 export abstract class BaseMiniGameScene extends Phaser.Scene {
@@ -35,10 +36,12 @@ export abstract class BaseMiniGameScene extends Phaser.Scene {
 
   public init(data?: MiniGameInitData): void {
     this.services = this.game.registry.get(REGISTRY_SERVICES_KEY) as GameRuntimeServices;
+    const levelId = data?.levelId ?? this.getDefaultLevelId();
     this.initData = {
-      levelId: data?.levelId ?? this.getDefaultLevelId(),
+      levelId,
       returnTo: data?.returnTo ?? 'match3',
-      returnLevelId: data?.returnLevelId ?? this.services.saveData.currentLevelId
+      returnLevelId: data?.returnLevelId ?? this.services.saveData.currentLevelId,
+      choiceLevelId: data?.choiceLevelId ?? levelId.replace('_mg1', '_choice')
     };
 
     const resolved = this.findMiniGameLevel(this.initData.levelId);
@@ -130,8 +133,13 @@ export abstract class BaseMiniGameScene extends Phaser.Scene {
     if (reward > 0) {
       story.awardLevelKnowledgeOnce(this.levelConfig.id, reward, saveData.rewardedLevelIds);
     }
-    if (this.levelConfig.id === 'w1_mg1' && !saveData.unlockedLevelIds.includes('w1_choice')) {
-      saveData.unlockedLevelIds.push('w1_choice');
+    const nextNode = getNextCampaignNode(this.levelConfig.id);
+    if (nextNode) {
+      if (!saveData.unlockedLevelIds.includes(nextNode.level.id)) {
+        saveData.unlockedLevelIds.push(nextNode.level.id);
+      }
+      saveData.currentWorldId = nextNode.world.worldId;
+      saveData.currentLevelId = nextNode.level.id;
     }
     saveSystem.save(saveData);
     this.showPhaseModal('WON');
@@ -152,11 +160,15 @@ export abstract class BaseMiniGameScene extends Phaser.Scene {
     if (res.motherEcho.triggered) {
       vitals.restoreAfterMotherEcho(res.motherEcho.restoreHp);
     }
-    if (res.isPermanentDeath) {
-      this.services.audio.playWindEmpty();
-    }
 
     saveSystem.save(saveData);
+
+    if (res.isPermanentDeath) {
+      this.services.audio.setMusicMode('wind_empty', 1.0, 0);
+      this.scene.start('EndingScene', { endingId: 'ending_death_silent' });
+      return;
+    }
+
     this.showPhaseModal('LOST');
   }
 
@@ -170,10 +182,19 @@ export abstract class BaseMiniGameScene extends Phaser.Scene {
   protected returnToStoryFlow(won: boolean): void {
     if (this.disposed) return;
     this.services.audio.playUiClick();
-    const openW1Choice = won && this.initData.returnTo === 'w1_choice';
+    if (won && (this.initData.returnTo === 'story_choice' || this.initData.returnTo === 'w1_choice')) {
+      this.scene.start('Match3Scene', {
+        levelId: this.initData.returnLevelId ?? `w${this.worldConfig.worldId}_l5`,
+        openChoiceLevelId: this.initData.choiceLevelId ?? `w${this.worldConfig.worldId}_choice`
+      });
+      return;
+    }
+    if (this.initData.returnTo === 'world_map') {
+      this.scene.start('WorldMapScene');
+      return;
+    }
     this.scene.start('Match3Scene', {
-      levelId: this.initData.returnLevelId ?? 'w1_l1',
-      openW1Choice
+      levelId: this.initData.returnLevelId ?? `w${this.worldConfig.worldId}_l1`
     });
   }
 

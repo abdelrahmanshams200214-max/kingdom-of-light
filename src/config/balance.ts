@@ -7,6 +7,7 @@ import type {
   GameData,
   GameSaveData,
   GrimoireRule,
+  LevelConfig,
   NarrativeState,
   PrincessVitalsState,
   WorldConfig
@@ -61,6 +62,54 @@ export const ENDING_BY_ID: Record<EndingId, EndingDefinition> = ENDINGS.reduce(
 
 export function getWorldConfig(worldId: number): WorldConfig {
   return WORLDS.find((w) => w.worldId === worldId) ?? WORLDS[0];
+}
+
+export interface CampaignNodeRef {
+  world: WorldConfig;
+  level: LevelConfig;
+  worldIndex: number;
+  levelIndexInWorld: number;
+  globalIndex: number;
+}
+
+export function getAllCampaignNodes(): CampaignNodeRef[] {
+  const nodes: CampaignNodeRef[] = [];
+  let globalIndex = 0;
+  WORLDS.forEach((world, worldIndex) => {
+    world.levels.forEach((level, levelIndexInWorld) => {
+      nodes.push({ world, level, worldIndex, levelIndexInWorld, globalIndex });
+      globalIndex += 1;
+    });
+  });
+  return nodes;
+}
+
+export function findCampaignNode(levelId: string): CampaignNodeRef | null {
+  const all = getAllCampaignNodes();
+  return all.find((n) => n.level.id === levelId) ?? null;
+}
+
+export function getNextCampaignNode(levelId: string): CampaignNodeRef | null {
+  const all = getAllCampaignNodes();
+  const idx = all.findIndex((n) => n.level.id === levelId);
+  if (idx < 0 || idx >= all.length - 1) return null;
+  return all[idx + 1];
+}
+
+export function getMiniGameSceneKey(
+  levelId: string
+): 'ProtectDrawScene' | 'DigPathScene' | 'TangledChainsScene' | 'MirrorTrapScene' {
+  switch (levelId) {
+    case 'w2_mg1':
+      return 'DigPathScene';
+    case 'w3_mg1':
+      return 'TangledChainsScene';
+    case 'w4_mg1':
+      return 'MirrorTrapScene';
+    case 'w1_mg1':
+    default:
+      return 'ProtectDrawScene';
+  }
 }
 
 export function createDefaultVitals(nowMs = Date.now()): PrincessVitalsState {

@@ -6,8 +6,10 @@ import { MirrorTrapScene } from './minigames/MirrorTrapScene';
 import { ProtectDrawScene } from './minigames/ProtectDrawScene';
 import { TangledChainsScene } from './minigames/TangledChainsScene';
 import { BootScene, REGISTRY_SERVICES_KEY, type GameRuntimeServices } from './scenes/BootScene';
+import { EndingScene } from './scenes/EndingScene';
 import { Match3Scene } from './scenes/Match3Scene';
 import { TitleScene } from './scenes/TitleScene';
+import { WorldMapScene } from './scenes/WorldMapScene';
 
 const MINIGAME_SCENE_KEYS = [
   'ProtectDrawScene',
@@ -40,7 +42,9 @@ const config: Phaser.Types.Core.GameConfig = {
   scene: [
     BootScene,
     TitleScene,
+    WorldMapScene,
     Match3Scene,
+    EndingScene,
     ProtectDrawScene,
     DigPathScene,
     TangledChainsScene,
@@ -55,6 +59,14 @@ function persistAndPause(): void {
   if (!services) return;
   services.saveSystem.touchSessionTimestamp(services.saveData, Date.now());
   services.audio.pauseForVisibility();
+  if (game.scene.isActive('WorldMapScene')) {
+    const wm = game.scene.getScene('WorldMapScene') as WorldMapScene | undefined;
+    wm?.pauseFromVisibility();
+  }
+  if (game.scene.isActive('EndingScene')) {
+    const end = game.scene.getScene('EndingScene') as EndingScene | undefined;
+    end?.pauseFromVisibility();
+  }
   if (game.scene.isActive('Match3Scene')) {
     const m3 = game.scene.getScene('Match3Scene') as Match3Scene | undefined;
     m3?.pauseFromVisibility();

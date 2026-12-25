@@ -41,6 +41,13 @@ export type Match3OverlayMode =
 
 export type PortraitCrackLevel = 0 | 1 | 2 | 3;
 
+export type EternalMode = 'none' | 'silent_empty' | 'rosy_dream';
+
+export interface EndingSceneInitData {
+  endingId?: EndingId;
+  isPreview?: boolean;
+}
+
 export type ElementType =
   | 'SUN_CIRCLE'
   | 'LEAF_DIAMOND'
@@ -240,6 +247,7 @@ export interface LevelConfig {
   rows?: number;
   cols?: number;
   allowedElements?: ElementType[];
+  bloodSpawnWeight?: number;
   movesLimit?: number;
   hasQuestionBox?: boolean;
   questionBoxPos?: { row: number; col: number };

@@ -1,7 +1,7 @@
 import { GRIMOIRE_RULES } from '../config/balance';
 import type { I18nSystem } from '../core/I18nSystem';
 import type { SpellLogSystem } from '../core/SpellLogSystem';
-import type { ElementType, GameSaveData, GrimoireRule } from '../types/gameTypes';
+import type { ElementType, EndingId, GameSaveData, GrimoireRule } from '../types/gameTypes';
 
 export interface SettingsModalCallbacks {
   onClose: () => void;
@@ -12,8 +12,10 @@ export interface SettingsModalCallbacks {
   onJumpLevel: (levelId: string) => void;
   onSimulate24h: () => void;
   onToggleBloodDebug: () => void;
-  onOpenW1Choice: () => void;
+  onOpenWorldMap: () => void;
+  onOpenChoice: (choiceLevelId: string) => void;
   onLaunchMiniGame: (mgId: 'w1_mg1' | 'w2_mg1' | 'w3_mg1' | 'w4_mg1') => void;
+  onPreviewEnding: (endingId: EndingId) => void;
   onResetSave: () => void;
 }
 
@@ -455,7 +457,8 @@ export class SpellLogModal {
       ['leave', n.leaveChoices],
       ['motherEcho', n.motherEchoUsed ? '✓' : '—'],
       ['crackLvl', crackLevel],
-      ['w1_choice', saveData.chapterChoicesMade.w1_choice ?? '—']
+      ['w1_ch', saveData.chapterChoicesMade.w1_choice ?? '—'],
+      ['w4_ch', saveData.chapterChoicesMade.w4_choice ?? '—']
     ];
     for (const [k, val] of kvPairs) {
       const cell = document.createElement('div');
@@ -469,20 +472,86 @@ export class SpellLogModal {
       devGrid.append(cell);
     }
 
-    const openChoiceBtn = makeToggleBtn(
-      'btn-open-w1-choice',
+    // World Map direct button (Dev)
+    const openMapBtn = makeToggleBtn(
+      'btn-open-world-map',
       this.i18n.t({
-        ar: 'فتح قرار الفصل الأول (w1_choice)',
-        en: 'Open Chapter 1 Choice (w1_choice)'
+        ar: 'فتح خريطة العوالم (WorldMapScene)',
+        en: 'Open World Map (WorldMapScene)'
       }),
       false,
       () => {
         this.close();
-        cb.onOpenW1Choice();
+        cb.onOpenWorldMap();
       }
     );
-    openChoiceBtn.style.width = '100%';
-    openChoiceBtn.style.marginTop = '8px';
+    openMapBtn.style.width = '100%';
+    openMapBtn.style.marginTop = '8px';
+
+    // Quick World 2-4 Jumps (w2_l1, w3_l1, w4_l1)
+    const worldsTitle = document.createElement('div');
+    worldsTitle.className = 'kol-chapter-title';
+    worldsTitle.style.marginTop = '8px';
+    worldsTitle.textContent = this.i18n.t({
+      ar: 'القفز إلى العوالم 2–4',
+      en: 'Jump to Worlds 2–4'
+    });
+
+    const worldsGrid = document.createElement('div');
+    worldsGrid.style.display = 'grid';
+    worldsGrid.style.gridTemplateColumns = 'repeat(3, 1fr)';
+    worldsGrid.style.gap = '6px';
+    worldsGrid.style.marginTop = '6px';
+
+    const worldJumps: Array<{ id: string; ar: string; en: string }> = [
+      { id: 'w2_l1', ar: 'W2 (جليد)', en: 'W2 (Ice)' },
+      { id: 'w3_l1', ar: 'W3 (أقفال)', en: 'W3 (Lock)' },
+      { id: 'w4_l1', ar: 'W4 (رمل)', en: 'W4 (Sand)' }
+    ];
+    for (const wj of worldJumps) {
+      const b = makeToggleBtn(
+        `btn-jump-${wj.id}`,
+        this.i18n.t({ ar: wj.ar, en: wj.en }),
+        saveData.currentLevelId === wj.id,
+        () => {
+          this.close();
+          cb.onJumpLevel(wj.id);
+        }
+      );
+      b.style.fontSize = '11px';
+      b.style.padding = '6px 4px';
+      worldsGrid.append(b);
+    }
+
+    // All 4 Chapter Choices (w1_choice .. w4_choice)
+    const choicesTitle = document.createElement('div');
+    choicesTitle.className = 'kol-chapter-title';
+    choicesTitle.style.marginTop = '8px';
+    choicesTitle.textContent = this.i18n.t({
+      ar: 'فتح قرارات الفصول (w1..w4_choice)',
+      en: 'Open Chapter Choices (w1..w4_choice)'
+    });
+
+    const choicesGrid = document.createElement('div');
+    choicesGrid.style.display = 'grid';
+    choicesGrid.style.gridTemplateColumns = 'repeat(2, 1fr)';
+    choicesGrid.style.gap = '6px';
+    choicesGrid.style.marginTop = '6px';
+
+    for (const chId of ['w1_choice', 'w2_choice', 'w3_choice', 'w4_choice'] as const) {
+      const b = makeToggleBtn(
+        `btn-open-${chId.replace('_', '-')}`,
+        chId,
+        false,
+        () => {
+          this.close();
+          cb.onOpenChoice(chId);
+        }
+      );
+      b.style.fontSize = '11px';
+      b.style.padding = '6px 6px';
+      choicesGrid.append(b);
+    }
 
     // Quick Mini-Game Launcher (w1_mg1 .. w4_mg1)
     const mgTitle = document.createElement('div');
@@ -521,7 +590,55 @@ export class SpellLogModal {
       mgGrid.append(b);
     }
 
-    devDetails.append(devSummary, devGrid, openChoiceBtn, mgTitle, mgGrid);
+    // Direct 4-Endings Preview Launcher (Dev Only)
+    const endingsTitle = document.createElement('div');
+    endingsTitle.className = 'kol-chapter-title';
+    endingsTitle.style.marginTop = '8px';
+    endingsTitle.textContent = this.i18n.t({
+      ar: 'معاينة النهايات الأربع (EndingScene)',
+      en: 'Preview All 4 Endings (EndingScene)'
+    });
+
+    const endingsGrid = document.createElement('div');
+    endingsGrid.style.display = 'grid';
+    endingsGrid.style.gridTemplateColumns = 'repeat(2, 1fr)';
+    endingsGrid.style.gap = '6px';
+    endingsGrid.style.marginTop = '6px';
+
+    const endingDefs: Array<{ id: EndingId; ar: string; en: string }> = [
+      { id: 'ending_death_silent', ar: '1. الفناء الصامت', en: '1. Silent Ruin' },
+      { id: 'ending_rosy_delusion', ar: '2. الوهم الوردي', en: '2. Rosy Illusion' },
+      { id: 'ending_sovereign_redress', ar: '3. العرش والعدل', en: '3. Crown of Redress' },
+      { id: 'ending_free_departure', ar: '4. الرحيل الحر', en: '4. Free Departure' }
+    ];
+    for (const ed of endingDefs) {
+      const b = makeToggleBtn(
+        `btn-preview-${ed.id}`,
+        this.i18n.t({ ar: ed.ar, en: ed.en }),
+        false,
+        () => {
+          this.close();
+          cb.onPreviewEnding(ed.id);
+        }
+      );
+      b.style.fontSize = '11px';
+      b.style.padding = '6px 6px';
+      endingsGrid.append(b);
+    }
+
+    devDetails.append(
+      devSummary,
+      devGrid,
+      openMapBtn,
+      worldsTitle,
+      worldsGrid,
+      choicesTitle,
+      choicesGrid,
+      mgTitle,
+      mgGrid,
+      endingsTitle,
+      endingsGrid
+    );
 
     body.append(prefsGroup, jumpBlock, labBlock, devDetails);
     card.append(header, body);

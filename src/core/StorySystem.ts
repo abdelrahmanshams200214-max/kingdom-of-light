@@ -11,6 +11,8 @@ export interface ChoiceApplyResult {
   applied: boolean;
   changedFromPrevious: boolean;
   optionId: string;
+  motherEcho: MotherEchoResult;
+  isPermanentDeath: boolean;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -197,7 +199,18 @@ export class StorySystem {
   ): ChoiceApplyResult {
     const previousId = chapterChoicesMade[choiceLevelId];
     if (previousId === option.id) {
-      return { applied: false, changedFromPrevious: false, optionId: option.id };
+      return {
+        applied: false,
+        changedFromPrevious: false,
+        optionId: option.id,
+        motherEcho: {
+          triggered: false,
+          restoreSoul: 0,
+          restoreHp: 0,
+          shouldPurifyBloodTiles: false
+        },
+        isPermanentDeath: this.isPermanentDeath()
+      };
     }
 
     // If re-testing an alternate choice in Dev Lab, cleanly reverse the previous option's deltas first
@@ -220,13 +233,15 @@ export class StorySystem {
       }
     }
 
-    this.applyNarrativeDelta(option.effect);
+    const deltaRes = this.applyNarrativeDelta(option.effect);
     chapterChoicesMade[choiceLevelId] = option.id;
 
     return {
       applied: true,
       changedFromPrevious: Boolean(previousId),
-      optionId: option.id
+      optionId: option.id,
+      motherEcho: deltaRes.motherEcho,
+      isPermanentDeath: deltaRes.isPermanentDeath
     };
   }
 

@@ -23,6 +23,7 @@ export interface Cell {
   col: number;
   playable: boolean;
   obstacle: ObstacleType;
+  initialObstacle: ObstacleType;
   isQuestionBox: boolean;
   questionBoxHits: number;
   questionBoxRequired: number;
@@ -192,6 +193,7 @@ export class BoardModel {
           col: c,
           playable: true,
           obstacle: 'none',
+          initialObstacle: 'none',
           isQuestionBox: false,
           questionBoxHits: 0,
           questionBoxRequired: 0,
@@ -208,11 +210,13 @@ export class BoardModel {
           for (const [r, c] of entry.cells) {
             if (this.inBounds(r, c)) {
               this.grid[r][c].obstacle = entry.type;
+              this.grid[r][c].initialObstacle = entry.type;
             }
           }
         } else if ('row' in entry && 'col' in entry) {
           if (this.inBounds(entry.row, entry.col)) {
             this.grid[entry.row][entry.col].obstacle = entry.type;
+            this.grid[entry.row][entry.col].initialObstacle = entry.type;
           }
         }
       }
@@ -301,6 +305,7 @@ export class BoardModel {
     const cell = this.getCell(row, col);
     if (!cell || cell.isQuestionBox) return;
     cell.obstacle = obstacle;
+    cell.initialObstacle = obstacle;
   }
 
   public canSwap(a: GridPos, b: GridPos): boolean {
@@ -809,7 +814,9 @@ export class BoardModel {
           cell.obstacle = next;
           damagedObstacles.push({ row: r, col: c, prev, next });
           if (next === 'none') {
-            clearedObstaclesByType[prev] = (clearedObstaclesByType[prev] ?? 0) + 1;
+            const clearedKey = cell.initialObstacle === 'ice_2' ? 'ice_2' : prev;
+            clearedObstaclesByType[clearedKey] = (clearedObstaclesByType[clearedKey] ?? 0) + 1;
+            cell.initialObstacle = 'none';
           }
           if (prev === 'lock' && !doubleObstacleDamage) {
             continue;
@@ -1117,7 +1124,9 @@ export class BoardModel {
         cell.obstacle = next;
         damagedObstacles.push({ row: r, col: c, prev, next });
         if (next === 'none') {
-          clearedObstaclesByType[prev] = (clearedObstaclesByType[prev] ?? 0) + 1;
+          const clearedKey = cell.initialObstacle === 'ice_2' ? 'ice_2' : prev;
+          clearedObstaclesByType[clearedKey] = (clearedObstaclesByType[clearedKey] ?? 0) + 1;
+          cell.initialObstacle = 'none';
         }
         if (prev === 'lock') {
           continue;
@@ -1228,6 +1237,7 @@ export class BoardModel {
     for (const nk of adjacentSandCleared) {
       const [r, c] = nk.split(',').map(Number);
       this.grid[r][c].obstacle = 'none';
+      this.grid[r][c].initialObstacle = 'none';
       damagedObstacles.push({ row: r, col: c, prev: 'sand', next: 'none' });
       clearedObstaclesByType.sand = (clearedObstaclesByType.sand ?? 0) + 1;
     }
@@ -1243,7 +1253,9 @@ export class BoardModel {
         cell.obstacle = next;
         damagedObstacles.push({ row: r, col: c, prev, next });
         if (next === 'none') {
-          clearedObstaclesByType[prev] = (clearedObstaclesByType[prev] ?? 0) + 1;
+          const clearedKey = cell.initialObstacle === 'ice_2' ? 'ice_2' : prev;
+          clearedObstaclesByType[clearedKey] = (clearedObstaclesByType[clearedKey] ?? 0) + 1;
+          cell.initialObstacle = 'none';
         }
         if (prev === 'lock') {
           // Unlock in place without removing the piece immediately
