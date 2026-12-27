@@ -337,6 +337,7 @@ export class ProtectDrawScene extends BaseMiniGameScene {
     this.services.audio.playFreezeChime();
     this.matter.world.resume();
     this.updateCountdownStatusPill();
+    this.mountBottomHint();
   }
 
   private renderChalkPreview(): void {
@@ -458,10 +459,16 @@ export class ProtectDrawScene extends BaseMiniGameScene {
     const note = document.createElement('div');
     note.className = 'kol-choice-bridge';
     note.style.textAlign = 'center';
-    note.textContent = this.services.i18n.t({
-      ar: 'اسحب بإصبعك أو الماوس لرسم قوس طباشير فوق الفانوس ثم أفلته',
-      en: 'Drag across the screen to draw a chalk shield above the lantern, then release'
-    });
+    note.textContent =
+      this.subState === 'SIMULATING'
+        ? this.services.i18n.t({
+            ar: 'الحارسة مَيس: «لا تتركي الفتحة مفتوحة! تماسكي يا ليلى!»',
+            en: 'Warden Mays: "Do not leave the gap open! Hold steady, Layla!"'
+          })
+        : this.services.i18n.t({
+            ar: 'الحارسة مَيس: «ارسمي قوسَ الطباشير فوق الفانوس ثم أفلتيه — لن أترككِ وحدكِ!»',
+            en: 'Warden Mays: "Draw the chalk arc above the lantern and release — I will not leave you alone!"'
+          });
     slot.append(note);
   }
 }

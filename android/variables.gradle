@@ -1,7 +1,9 @@
 ext {
     minSdkVersion = 26
+    // Capacitor 9 bundles androidx.core:core:1.19.1 (minCompileSdk=37); keep compileSdk=37 for CI/AAR metadata
+    // while explicitly targeting stable Android 15 (API 35) in defaultConfig for broad Samsung/Android install compatibility.
     compileSdkVersion = 37
-    targetSdkVersion = 37
+    targetSdkVersion = 35
     androidxActivityVersion = '1.13.0'
     androidxAppCompatVersion = '1.8.0'
     androidxCoordinatorLayoutVersion = '1.3.0'

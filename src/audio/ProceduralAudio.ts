@@ -301,44 +301,128 @@ export class ProceduralAudio {
     sub.stop(now + 0.31);
   }
 
+  /**
+   * Quiet horror Hit 1 for w1_l3: dimmed off-key music-box note + soft leaf/paper rustle (NO jumpscare).
+   */
+  public playQuietCrackHit1(): void {
+    if (this.mutedSfx) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(392.0, now);
+    osc.frequency.linearRampToValueAtTime(369.99, now + 0.34); // gentle half-step slip
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.08, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.45);
+  }
+
+  /**
+   * Quiet horror Hit 2 for w1_l3: crystalline stillness + muffled breath hush beneath the stone (low gain).
+   */
+  public playQuietHushHit2(): void {
+    if (this.mutedSfx) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.createNoiseBuffer(ctx, 0.45);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'bandpass';
+    lp.frequency.setValueAtTime(720, now);
+    lp.frequency.exponentialRampToValueAtTime(320, now + 0.4);
+    lp.Q.setValueAtTime(2.0, now);
+
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.001, now);
+    nGain.gain.linearRampToValueAtTime(0.09, now + 0.06);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+
+    src.connect(lp);
+    lp.connect(nGain);
+    nGain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + 0.46);
+  }
+
+  /**
+   * Subtle lone heartbeat pulse for w1_l5 breather_reward transition (calm eerie stillness, no explosion).
+   */
+  public playQuietHeartbeatPulse(): void {
+    if (this.mutedSfx) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    [0, 0.24].forEach((offset, idx) => {
+      const start = now + offset;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(idx === 0 ? 56 : 46, start);
+      osc.frequency.exponentialRampToValueAtTime(34, start + 0.18);
+
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(idx === 0 ? 0.1 : 0.075, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.24);
+    });
+  }
+
   public playCurseScrape(): void {
     if (this.mutedSfx) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
 
     const now = ctx.currentTime;
-    // Needle-scratch bandpass noise sweep
+    // Softened eerie stone-unsealing hush (no loud harsh jumpscare spike)
     const src = ctx.createBufferSource();
-    src.buffer = this.createNoiseBuffer(ctx, 0.45);
+    src.buffer = this.createNoiseBuffer(ctx, 0.48);
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(3000, now);
-    bp.frequency.exponentialRampToValueAtTime(360, now + 0.38);
-    bp.Q.setValueAtTime(4.5, now);
+    bp.frequency.setValueAtTime(1450, now);
+    bp.frequency.exponentialRampToValueAtTime(280, now + 0.42);
+    bp.Q.setValueAtTime(3.0, now);
 
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.22, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
 
     src.connect(bp);
     bp.connect(gain);
     gain.connect(ctx.destination);
     src.start(now);
-    src.stop(now + 0.44);
+    src.stop(now + 0.48);
 
-    // Delayed 45Hz deep seal pulse after silence gap
-    const pulseStart = now + 0.48;
+    // Delayed quiet 45Hz deep seal pulse after silence gap
+    const pulseStart = now + 0.5;
     const osc = ctx.createOscillator();
     const pGain = ctx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(45, pulseStart);
     pGain.gain.setValueAtTime(0.001, pulseStart);
-    pGain.gain.linearRampToValueAtTime(0.25, pulseStart + 0.04);
-    pGain.gain.exponentialRampToValueAtTime(0.001, pulseStart + 0.55);
+    pGain.gain.linearRampToValueAtTime(0.14, pulseStart + 0.06);
+    pGain.gain.exponentialRampToValueAtTime(0.001, pulseStart + 0.6);
     osc.connect(pGain);
     pGain.connect(ctx.destination);
     osc.start(pulseStart);
-    osc.stop(pulseStart + 0.58);
+    osc.stop(pulseStart + 0.62);
   }
 
   public playWindEmpty(): void {

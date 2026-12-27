@@ -1,35 +1,107 @@
 import {
   GRIMOIRE_BY_ID,
-  GRIMOIRE_RULES,
   OVERHEAT_CONFIG,
-  SPELL_RULE_EFFECTS,
   VITAL_DEFAULTS
 } from '../../config/balance';
+import {
+  createPerLevelMagicCapState,
+  lookupInteraction,
+  makeCanonicalPairKey,
+  resolveInteractionVariant,
+  type PerLevelMagicCapState
+} from '../../magic/ElementMatrix';
 import type {
+  AltarSlotState,
   ElementType,
   GrimoireRule,
+  LocalizedText,
   SpellBoardEffect,
-  SpellRuleEffect
+  SpellCastMode,
+  SpellRuleCategory,
+  V2InteractionDefinition
 } from '../../types/gameTypes';
+
+import {
+  CASCADE_BONUS_HIT_STOP_MS,
+  CASCADE_BONUS_MANA_RESTORE,
+  CASCADE_BONUS_MIN_STEPS
+} from './JuiceController';
+
+export interface CascadeBonusResult {
+  triggered: boolean;
+  chainLength: number;
+  manaRestore: number;
+  hitStopMs: number;
+}
+
+/**
+ * Grants +4 Mana strictly ONCE per player move when a single move chains 3+ cascade steps.
+ */
+export function evaluateCascadeBonus(cascadeStepsCount: number): CascadeBonusResult {
+  const cleanCount = Math.max(0, Math.floor(cascadeStepsCount));
+  if (cleanCount >= CASCADE_BONUS_MIN_STEPS) {
+    return {
+      triggered: true,
+      chainLength: cleanCount,
+      manaRestore: CASCADE_BONUS_MANA_RESTORE,
+      hitStopMs: CASCADE_BONUS_HIT_STOP_MS
+    };
+  }
+  return {
+    triggered: false,
+    chainLength: cleanCount,
+    manaRestore: 0,
+    hitStopMs: 0
+  };
+}
 
 export interface PlayerMoveMagicInput {
   primaryElement: ElementType;
+  involvesCorrupted?: boolean;
   maxMatchLength: number;
   hasLTShape: boolean;
+  cascadeStepsCount?: number;
   directPair?: [ElementType, ElementType] | null;
+  directPairCorrupted?: [boolean, boolean] | null;
   currentMana: number;
+  forcedOvercast?: boolean;
   baseMoveScore?: number;
+  levelId?: string;
+  rewardedSpellKnowledgeKeys?: Set<string>;
+}
+
+export interface TriggeredSpellEffectSummary {
+  category: SpellRuleCategory;
+  boardEffect: SpellBoardEffect;
+  scoreDelta: number;
+  extraMoves: number;
+  manaDelta: number;
+  hpDelta: number;
+  freezeShapesCount: number;
+  fatigueSpike: number;
+  soulDelta: number;
+  sanityDelta: number;
+  knowledgeDelta: number;
+  forbiddenMergesDelta: number;
 }
 
 export interface TriggeredSpellRecord {
   ruleId: string;
   pairKey: string;
+  mode: SpellCastMode;
+  interaction: V2InteractionDefinition;
   rule: GrimoireRule;
-  effect: SpellRuleEffect;
+  effect: TriggeredSpellEffectSummary;
+  displayTitle: LocalizedText;
+  princessNote: LocalizedText;
+  fiveMatchSoulBonusApplied: boolean;
+  cappedByResourceLimit: boolean;
+  knowledgeBlockedByLevelCap: boolean;
 }
 
 export interface ScheduledBoardEffect {
   ruleId: string;
+  mode: SpellCastMode;
   effect: SpellBoardEffect;
   freezeCount: number;
 }
@@ -39,8 +111,10 @@ export interface MagicResolutionResult {
   overheatTriggered: boolean;
   lowManaWeakened: boolean;
   spellPowerMultiplier: number;
-  altarSlotsAfter: [ElementType | null, ElementType | null];
+  altarSlotsAfter: [AltarSlotState | null, AltarSlotState | null];
   altarPairCast: [ElementType, ElementType] | null;
+  crimsonOverloadCast: boolean;
+  cascadeBonus: CascadeBonusResult;
   safeMatchManaRegen: number;
   totalScoreDelta: number;
   echoBonusScore: number;
@@ -56,141 +130,162 @@ export interface MagicResolutionResult {
   boardEffects: ScheduledBoardEffect[];
 }
 
-function sortedPairKey(a: ElementType, b: ElementType): string {
-  return a < b ? `${a}+${b}` : `${b}+${a}`;
-}
-
 export class MagicSynthesisEngine {
-  private altarSlots: [ElementType | null, ElementType | null] = [null, null];
-  private lastElement: ElementType | null = null;
-  private consecutiveFlameCount = 0;
-
-  private readonly pairRuleMap = new Map<string, string>();
-
-  constructor() {
-    for (const rule of GRIMOIRE_RULES) {
-      if (rule.formula.length === 2) {
-        const key = sortedPairKey(
-          rule.formula[0] as ElementType,
-          rule.formula[1] as ElementType
-        );
-        this.pairRuleMap.set(key, rule.ruleId);
-      }
-    }
-  }
+  private altarSlots: [AltarSlotState | null, AltarSlotState | null] = [null, null];
+  private consecutiveOverheatCount = 0;
+  private capState: PerLevelMagicCapState = createPerLevelMagicCapState();
 
   public reset(): void {
     this.altarSlots = [null, null];
-    this.lastElement = null;
-    this.consecutiveFlameCount = 0;
+    this.consecutiveOverheatCount = 0;
+    this.capState = createPerLevelMagicCapState();
   }
 
-  public getAltarSlots(): [ElementType | null, ElementType | null] {
-    return [this.altarSlots[0], this.altarSlots[1]];
+  public getAltarSlots(): [AltarSlotState | null, AltarSlotState | null] {
+    return [
+      this.altarSlots[0] ? { ...this.altarSlots[0] } : null,
+      this.altarSlots[1] ? { ...this.altarSlots[1] } : null
+    ];
   }
 
   public getConsecutiveFlameCount(): number {
-    return this.consecutiveFlameCount;
+    return this.consecutiveOverheatCount;
   }
 
+  public getPerLevelCapState(): PerLevelMagicCapState {
+    return { ...this.capState };
+  }
+
+  /**
+   * Resolves all 21 neutral interactions (15 distinct pairs + 6 self pairs A+A).
+   */
   public lookupPairRuleId(a: ElementType, b: ElementType): string | null {
-    if (a === b) return null;
-    return this.pairRuleMap.get(sortedPairKey(a, b)) ?? null;
+    return lookupInteraction(a, b)?.id ?? null;
   }
 
   public processPlayerMove(input: PlayerMoveMagicInput): MagicResolutionResult {
     const triggeredRules: TriggeredSpellRecord[] = [];
     const seenRuleIds = new Set<string>();
     let altarPairCast: [ElementType, ElementType] | null = null;
+    let crimsonOverloadCast = false;
 
-    const pushRule = (ruleId: string, pairKey: string) => {
-      if (seenRuleIds.has(ruleId)) return;
-      const effect = SPELL_RULE_EFFECTS[ruleId];
-      const rule = GRIMOIRE_BY_ID[ruleId];
-      if (!effect || !rule) return;
-      seenRuleIds.add(ruleId);
-      triggeredRules.push({ ruleId, pairKey, rule, effect });
-    };
-
-    const { primaryElement, maxMatchLength, hasLTShape, directPair } = input;
-
-    // 1. Single-element immediate rules (4 rules)
-    if (primaryElement === 'SUN_CIRCLE' && maxMatchLength >= 5) {
-      pushRule('rule_pure_circle', 'SUN_CIRCLE_5');
-    }
-    if (primaryElement === 'FROST_HEX' && (maxMatchLength >= 4 || hasLTShape)) {
-      pushRule('rule_frost_time', 'FROST_HEX_4');
-    }
-    if (primaryElement === 'SHADOW_CRESCENT' && maxMatchLength >= 3) {
-      pushRule('rule_shadow_tax', 'SHADOW_CRESCENT_3');
-    }
-    if (primaryElement === 'BLOOD_SIGIL' && maxMatchLength >= 3) {
-      pushRule('rule_blood_basic', 'BLOOD_SIGIL_3');
-    }
-
-    // 2. Direct special+element pair OR 2-Rune Altar charge & synthesis (11 pairs)
-    if (directPair && directPair[0] !== directPair[1]) {
-      const [a, b] = directPair;
-      const pairRuleId = this.lookupPairRuleId(a, b);
-      if (pairRuleId) {
-        altarPairCast = [a, b];
-        pushRule(pairRuleId, `${a}+${b}`);
-      }
-      if (a === 'LEAF_DIAMOND' && b === 'SUN_CIRCLE') {
-        pushRule('rule_echo_of_dawn', 'LEAF_DIAMOND->SUN_CIRCLE');
-      }
-      this.altarSlots = [null, null];
-    } else {
-      if (this.altarSlots[0] === null) {
-        this.altarSlots[0] = primaryElement;
-      } else if (this.altarSlots[0] !== primaryElement) {
-        const slotA = this.altarSlots[0];
-        const slotB = primaryElement;
-        this.altarSlots[1] = slotB;
-        altarPairCast = [slotA, slotB];
-
-        const pairRuleId = this.lookupPairRuleId(slotA, slotB);
-        if (pairRuleId) {
-          pushRule(pairRuleId, `${slotA}+${slotB}`);
-        }
-
-        // Stacking sequence rule: LEAF -> SUN triggers dawn_harmony + echo_of_dawn
-        if (slotA === 'LEAF_DIAMOND' && slotB === 'SUN_CIRCLE') {
-          pushRule('rule_echo_of_dawn', 'LEAF_DIAMOND->SUN_CIRCLE');
-        }
-
-        // Immediately clear both altar slots after dual synthesis fires
-        this.altarSlots = [null, null];
-      }
-    }
-
-    // 3. Cross-move sequence rule (LEAF matched previous move -> SUN matched this move)
-    if (this.lastElement === 'LEAF_DIAMOND' && primaryElement === 'SUN_CIRCLE') {
-      pushRule('rule_echo_of_dawn', 'LEAF_DIAMOND->SUN_CIRCLE');
-    }
-
-    // 4. Overheat check (OVERHEAT_CONFIG: 3 consecutive FLAME_TRIANGLE moves without cooling)
-    let overheatTriggered = false;
-    if (primaryElement === OVERHEAT_CONFIG.element) {
-      this.consecutiveFlameCount += 1;
-      if (this.consecutiveFlameCount >= OVERHEAT_CONFIG.consecutiveMovesThreshold) {
-        overheatTriggered = true;
-        this.consecutiveFlameCount = 0;
-      }
-    } else {
-      this.consecutiveFlameCount = 0;
-    }
-
-    this.lastElement = primaryElement;
-
-    // 5. Aggregate all effects strictly from SPELL_RULE_EFFECTS + OVERHEAT_CONFIG
     const lowManaWeakened = input.currentMana < VITAL_DEFAULTS.lowManaThreshold;
     const spellPowerMultiplier = lowManaWeakened
       ? VITAL_DEFAULTS.lowManaSpellPowerMultiplier
       : 1.0;
 
+    const fireInteraction = (
+      a: ElementType,
+      b: ElementType,
+      isCrimson: boolean,
+      maxMatchLength: number
+    ) => {
+      const interaction = lookupInteraction(a, b);
+      if (!interaction || seenRuleIds.has(interaction.id)) return;
+      const rule = GRIMOIRE_BY_ID[interaction.id];
+      if (!rule) return;
+
+      seenRuleIds.add(interaction.id);
+      if (isCrimson) {
+        crimsonOverloadCast = true;
+      }
+
+      const resolved = resolveInteractionVariant(interaction, {
+        isCrimson,
+        maxMatchLength,
+        levelId: input.levelId,
+        capState: this.capState,
+        rewardedSpellKnowledgeKeys: input.rewardedSpellKnowledgeKeys
+      });
+
+      triggeredRules.push({
+        ruleId: interaction.id,
+        pairKey: makeCanonicalPairKey(a, b),
+        mode: resolved.mode,
+        interaction,
+        rule,
+        displayTitle: resolved.displayTitle,
+        princessNote: resolved.princessNote,
+        fiveMatchSoulBonusApplied: resolved.fiveMatchSoulBonusApplied,
+        cappedByResourceLimit: resolved.cappedByResourceLimit,
+        knowledgeBlockedByLevelCap: resolved.knowledgeBlockedByLevelCap,
+        effect: {
+          category: resolved.category,
+          boardEffect: resolved.boardEffect,
+          scoreDelta: resolved.scoreDelta,
+          extraMoves: resolved.extraMoves,
+          manaDelta: resolved.manaDelta,
+          hpDelta: resolved.hpDelta,
+          freezeShapesCount: resolved.freezeShapesCount,
+          fatigueSpike: resolved.fatigueSpike,
+          soulDelta: resolved.soulDelta,
+          sanityDelta: resolved.sanityDelta,
+          knowledgeDelta: resolved.knowledgeDelta,
+          forbiddenMergesDelta: resolved.forbiddenMergesDelta
+        }
+      });
+    };
+
+    const { primaryElement, maxMatchLength, directPair } = input;
+    const primaryCorrupted = Boolean(input.involvesCorrupted);
+    const forcedOvercast = Boolean(input.forcedOvercast);
+
+    // 1. Direct special+element pair OR 2-Rune Altar charge & synthesis (ALL 21 pairs incl. A+A!)
+    if (directPair) {
+      const [a, b] = directPair;
+      const isCrimson = Boolean(
+        input.directPairCorrupted?.[0] ||
+          input.directPairCorrupted?.[1] ||
+          primaryCorrupted ||
+          forcedOvercast
+      );
+      altarPairCast = [a, b];
+      fireInteraction(a, b, isCrimson, maxMatchLength);
+      this.altarSlots = [null, null];
+    } else if (
+      this.altarSlots[0] === null &&
+      primaryElement === 'LIGHT' &&
+      maxMatchLength >= 5
+    ) {
+      // Focused 5-match of LIGHT immediately resolves int_light_light (with once/level soul:+2 cap)
+      altarPairCast = ['LIGHT', 'LIGHT'];
+      fireInteraction('LIGHT', 'LIGHT', primaryCorrupted || forcedOvercast, maxMatchLength);
+      this.altarSlots = [null, null];
+    } else if (this.altarSlots[0] === null) {
+      this.altarSlots[0] = {
+        element: primaryElement,
+        corrupted: primaryCorrupted
+      };
+    } else {
+      const slotA = this.altarSlots[0];
+      const slotB: AltarSlotState = {
+        element: primaryElement,
+        corrupted: primaryCorrupted
+      };
+      this.altarSlots[1] = slotB;
+      altarPairCast = [slotA.element, slotB.element];
+
+      const isCrimson = Boolean(slotA.corrupted || slotB.corrupted || forcedOvercast);
+      fireInteraction(slotA.element, slotB.element, isCrimson, maxMatchLength);
+
+      // Immediately clear both altar slots after synthesis fires
+      this.altarSlots = [null, null];
+    }
+
+    // 2. Overheat check strictly from v2_core.json via OVERHEAT_CONFIG (FIRE x3 -> hp -5, fatigue +6, soul 0)
+    let overheatTriggered = false;
+    if (primaryElement === OVERHEAT_CONFIG.element) {
+      this.consecutiveOverheatCount += 1;
+      if (this.consecutiveOverheatCount >= OVERHEAT_CONFIG.consecutiveMovesThreshold) {
+        overheatTriggered = true;
+        this.consecutiveOverheatCount = 0;
+      }
+    } else {
+      this.consecutiveOverheatCount = 0;
+    }
+
+    // 3. Aggregate all effects strictly from resolved recipes + OVERHEAT_CONFIG
     let totalScoreDelta = 0;
-    let totalScoreMultiplierBonus = 0;
     let totalExtraMoves = 0;
     let totalManaDelta = 0;
     let totalHpDelta = 0;
@@ -208,7 +303,6 @@ export class MagicSynthesisEngine {
         eff.scoreDelta > 0 ? Math.round(eff.scoreDelta * spellPowerMultiplier) : eff.scoreDelta;
 
       totalScoreDelta += scaledScore;
-      totalScoreMultiplierBonus += eff.scoreMultiplierBonus;
       totalExtraMoves += eff.extraMoves;
       totalManaDelta += eff.manaDelta;
       totalHpDelta += eff.hpDelta;
@@ -221,6 +315,7 @@ export class MagicSynthesisEngine {
 
       boardEffects.push({
         ruleId: rec.ruleId,
+        mode: rec.mode,
         effect: eff.boardEffect,
         freezeCount: eff.freezeShapesCount
       });
@@ -228,31 +323,32 @@ export class MagicSynthesisEngine {
 
     if (overheatTriggered) {
       totalHpDelta += OVERHEAT_CONFIG.hpDelta;
-      totalSoulDelta += OVERHEAT_CONFIG.soulDelta;
+      totalSoulDelta += OVERHEAT_CONFIG.soulDelta; // 0 in v2_core.json!
       totalFatigueSpike += OVERHEAT_CONFIG.fatigueSpike;
     }
 
-    const baseMoveScore = Math.max(0, input.baseMoveScore ?? 0);
-    const echoBonusScore =
-      totalScoreMultiplierBonus > 0
-        ? Math.round(baseMoveScore * totalScoreMultiplierBonus * spellPowerMultiplier)
-        : 0;
-    totalScoreDelta += echoBonusScore;
-
-    // Slow mana regen (+1) once per safe gold/emerald move
+    // Slow mana regen (+1) once per calm non-corrupted match of WATER/EARTH/LIGHT
     const safeMatchManaRegen =
-      primaryElement === 'SUN_CIRCLE' || primaryElement === 'LEAF_DIAMOND' ? 1 : 0;
+      !primaryCorrupted &&
+      (primaryElement === 'LIGHT' || primaryElement === 'EARTH' || primaryElement === 'WATER')
+        ? 1
+        : 0;
+
+    // Cascade 3+ Bonus: +4 Mana strictly ONCE per player move (zero loops)
+    const cascadeBonus = evaluateCascadeBonus(input.cascadeStepsCount ?? 1);
 
     return {
       triggeredRules,
       overheatTriggered,
       lowManaWeakened,
       spellPowerMultiplier,
-      altarSlotsAfter: [this.altarSlots[0], this.altarSlots[1]],
+      altarSlotsAfter: this.getAltarSlots(),
       altarPairCast,
+      crimsonOverloadCast,
+      cascadeBonus,
       safeMatchManaRegen,
       totalScoreDelta,
-      echoBonusScore,
+      echoBonusScore: 0,
       totalExtraMoves,
       totalManaDelta,
       totalHpDelta,

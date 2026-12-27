@@ -36,7 +36,11 @@ export class StoryOverlay {
     return this.backdropEl !== null;
   }
 
-  public show(dialogue: StoryDialogue, onFinish: () => void): void {
+  public show(
+    dialogue: StoryDialogue,
+    onFinish: () => void,
+    options?: { sceneMode?: string }
+  ): void {
     this.close(false);
     this.currentDialogue = dialogue;
     this.lineIndex = 0;
@@ -46,6 +50,12 @@ export class StoryOverlay {
 
     const backdrop = document.createElement('div');
     backdrop.id = 'story-overlay';
+    backdrop.dataset.whisper = String(isWhisper);
+    if (options?.sceneMode) {
+      backdrop.dataset.sceneMode = options.sceneMode;
+    }
+    const initialSpeaker = dialogue.lines[0]?.speaker ?? dialogue.speaker;
+    backdrop.dataset.speaker = this.i18n.t(initialSpeaker);
     backdrop.className = 'kol-story-backdrop';
     this.backdropEl = backdrop;
 
@@ -133,8 +143,16 @@ export class StoryOverlay {
 
   private refreshHeaders(): void {
     if (!this.currentDialogue) return;
+    const activeLine = this.currentDialogue.lines[this.lineIndex];
+    const activeSpeaker = activeLine?.speaker ?? this.currentDialogue.speaker;
+    const speakerText = this.i18n.t(activeSpeaker);
+
+    if (this.backdropEl) {
+      this.backdropEl.dataset.speaker = speakerText;
+      this.backdropEl.dataset.lineIndex = String(this.lineIndex);
+    }
     if (this.speakerEl) {
-      this.speakerEl.textContent = this.i18n.t(this.currentDialogue.speaker);
+      this.speakerEl.textContent = speakerText;
     }
     if (this.skipBtn) {
       this.skipBtn.textContent = `${this.i18n.label('skip')} ${this.i18n.isRtl() ? '◄' : '▶'}`;

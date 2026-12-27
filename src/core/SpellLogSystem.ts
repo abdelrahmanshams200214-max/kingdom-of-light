@@ -1,10 +1,15 @@
 import { GRIMOIRE_RULES, NARRATIVE_DEFAULTS } from '../config/balance';
-import type { SpellLogEntry, SpellOutcome } from '../types/gameTypes';
+import type { SpellCastMode, SpellLogEntry, SpellOutcome } from '../types/gameTypes';
 
 export interface InsightBonusResult {
   triggered: boolean;
   knowledge: number;
   sanity: number;
+}
+
+export interface RecordSpellOptions {
+  mode?: SpellCastMode;
+  legacy?: boolean;
 }
 
 export interface RecordSpellResult {
@@ -30,8 +35,12 @@ export class SpellLogSystem {
     ruleId: string,
     pairKey: string,
     outcome: SpellOutcome,
-    nowMs = Date.now()
+    nowMs = Date.now(),
+    options: RecordSpellOptions = {}
   ): RecordSpellResult {
+    const mode: SpellCastMode =
+      options.mode ?? (outcome === 'crimson' || outcome === 'crimson_overload' ? 'crimson' : 'safe');
+    const isCrimsonMode = mode === 'crimson';
     const existing = this.log[ruleId];
     let isNewDiscovery = false;
     let entry: SpellLogEntry;
@@ -40,6 +49,12 @@ export class SpellLogSystem {
       existing.count += 1;
       existing.lastUsedAt = nowMs;
       existing.outcome = outcome;
+      const modes = new Set<SpellCastMode>(existing.modesUsed ?? []);
+      modes.add(mode);
+      existing.modesUsed = Array.from(modes);
+      if (isCrimsonMode) {
+        existing.crimsonDiscovered = true;
+      }
       entry = existing;
     } else {
       isNewDiscovery = true;
@@ -49,7 +64,10 @@ export class SpellLogSystem {
         outcome,
         count: 1,
         firstDiscoveredAt: nowMs,
-        lastUsedAt: nowMs
+        lastUsedAt: nowMs,
+        modesUsed: [mode],
+        crimsonDiscovered: isCrimsonMode,
+        legacy: Boolean(options.legacy)
       };
       this.log[ruleId] = entry;
     }
@@ -89,12 +107,21 @@ export class SpellLogSystem {
     return Object.values(this.log).sort((a, b) => b.lastUsedAt - a.lastUsedAt);
   }
 
+  public getLegacyEntries(): SpellLogEntry[] {
+    return Object.values(this.log)
+      .filter((entry) => Boolean(entry.legacy))
+      .sort((a, b) => b.lastUsedAt - a.lastUsedAt);
+  }
+
   public getLogMap(): Record<string, SpellLogEntry> {
     return this.log;
   }
 
+  /**
+   * Counts unique non-legacy interaction families toward the 13/21 insight threshold.
+   */
   public getDiscoveredCount(): number {
-    return Object.keys(this.log).length;
+    return Object.values(this.log).filter((entry) => !entry.legacy).length;
   }
 
   public getTotalRulesCount(): number {

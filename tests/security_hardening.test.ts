@@ -365,7 +365,7 @@ describe('Security & Stability Hardening Pass (All 13 Technical & Security Fixes
   it('11. BoardModel.smartShuffle: finds I-gap / vertical patterns around locks WITHOUT overwriting special pieces, and returns false honestly when impossible', () => {
     const spawner = new WeightedSpawner({
       seed: 42,
-      allowedElements: ['SUN_CIRCLE', 'LEAF_DIAMOND', 'FROST_HEX', 'FLAME_TRIANGLE']
+      allowedElements: ['LIGHT', 'EARTH', 'WATER', 'FIRE']
     });
     const board = new BoardModel(spawner, { rows: 8, cols: 8 });
 
@@ -373,7 +373,7 @@ describe('Security & Stability Hardening Pass (All 13 Technical & Security Fixes
     // AND place a protected special piece at (7,4) unlocked so we verify it is NEVER overwritten!
     for (let r = 0; r < 8; r++) {
       for (let c = 0; c < 8; c++) {
-        board.setPieceForTest(r, c, (r + c) % 2 === 0 ? 'SUN_CIRCLE' : 'LEAF_DIAMOND', 'none');
+        board.setPieceForTest(r, c, (r + c) % 2 === 0 ? 'LIGHT' : 'EARTH', 'none');
         board.setObstacleForTest(r, c, 'lock');
       }
     }
@@ -382,14 +382,14 @@ describe('Security & Stability Hardening Pass (All 13 Technical & Security Fixes
     for (let c = 0; c <= 3; c++) {
       board.setObstacleForTest(7, c, 'none');
     }
-    board.setPieceForTest(7, 0, 'FROST_HEX', 'none');
-    board.setPieceForTest(7, 1, 'FLAME_TRIANGLE', 'none');
-    board.setPieceForTest(7, 2, 'FROST_HEX', 'none');
-    board.setPieceForTest(7, 3, 'FLAME_TRIANGLE', 'none');
+    board.setPieceForTest(7, 0, 'WATER', 'none');
+    board.setPieceForTest(7, 1, 'FIRE', 'none');
+    board.setPieceForTest(7, 2, 'WATER', 'none');
+    board.setPieceForTest(7, 3, 'FIRE', 'none');
 
     // Place a precious wrapped special piece at (0, 0) unlocked (isolated by locks so it can't swap, yet movable in shuffle pool!)
     board.setObstacleForTest(0, 0, 'none');
-    board.setPieceForTest(0, 0, 'SHADOW_CRESCENT', 'wrapped');
+    board.setPieceForTest(0, 0, 'SHADOW', 'wrapped');
 
     const shuffled = board.smartShuffle();
     expect(shuffled).toBe(true);
@@ -408,9 +408,9 @@ describe('Security & Stability Hardening Pass (All 13 Technical & Security Fixes
     board.setObstacleForTest(0, 0, 'none');
     board.setObstacleForTest(0, 7, 'none');
     board.setObstacleForTest(7, 0, 'none');
-    board.setPieceForTest(0, 0, 'SUN_CIRCLE', 'none');
-    board.setPieceForTest(0, 7, 'LEAF_DIAMOND', 'none');
-    board.setPieceForTest(7, 0, 'FROST_HEX', 'none');
+    board.setPieceForTest(0, 0, 'LIGHT', 'none');
+    board.setPieceForTest(0, 7, 'EARTH', 'none');
+    board.setPieceForTest(7, 0, 'WATER', 'none');
 
     expect(board.smartShuffle()).toBe(false);
   });

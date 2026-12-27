@@ -7,6 +7,7 @@ import {
   ELEMENTS,
   GAME_DATA,
   GRIMOIRE_RULES,
+  LEGACY_GRIMOIRE_RULES,
   SAVE_SCHEMA_VERSION,
   SAVE_STORAGE_KEY,
   SPELL_RULE_EFFECTS,
@@ -18,6 +19,7 @@ import { PrincessVitalsSystem } from '../src/core/PrincessVitalsSystem';
 import { SaveSystem } from '../src/core/SaveSystem';
 import { SpellLogSystem } from '../src/core/SpellLogSystem';
 import { StorySystem } from '../src/core/StorySystem';
+import { normalizeElementId } from '../src/magic/ElementSystem';
 import type { StorageLike } from '../src/types/gameTypes';
 
 function createMockStorage(): StorageLike {
@@ -34,22 +36,42 @@ function createMockStorage(): StorageLike {
 }
 
 describe('levels.json data parity & integrity', () => {
-  it('matches specs/06_BALANCED_GAME_DATA.json verbatim', () => {
-    expect(srcLevelsJson).toEqual(specLevelsJson);
+  it('preserves v1.0 world/station/knowledge skeleton with v2 tactical pacing overrides', () => {
+    type LevelStub = { id: string; knowledgeReward?: number };
+    type WorldStub = { levels: LevelStub[] };
+    const srcWorlds = (srcLevelsJson as unknown as { worlds: WorldStub[] }).worlds;
+    const specWorlds = (specLevelsJson as unknown as { worlds: WorldStub[] }).worlds;
+
+    expect(srcWorlds).toHaveLength(specWorlds.length);
+    const srcIds = srcWorlds.flatMap((w) => w.levels.map((l) => l.id));
+    const specIds = specWorlds.flatMap((w) => w.levels.map((l) => l.id));
+    expect(srcIds).toEqual(specIds);
+
+    const srcKnowledge = srcWorlds
+      .flatMap((w) => w.levels)
+      .reduce((sum, l) => sum + (l.knowledgeReward ?? 0), 0);
+    const specKnowledge = specWorlds
+      .flatMap((w) => w.levels)
+      .reduce((sum, l) => sum + (l.knowledgeReward ?? 0), 0);
+    expect(srcKnowledge).toBe(44);
+    expect(srcKnowledge).toBe(specKnowledge);
+    expect(srcLevelsJson.vitalDefaults.fatiguePerMove).toBe(0.62);
   });
 
-  it('has exact 16/16 parity between grimoireRules and spellRuleEffects', () => {
-    const grimoireIds = GRIMOIRE_RULES.map((r) => r.ruleId);
+  it('has exact 21 v2 grimoire families and 16/16 legacy parity in levels.json', () => {
+    expect(GRIMOIRE_RULES).toHaveLength(21);
+
+    const legacyIds = LEGACY_GRIMOIRE_RULES.map((r) => r.ruleId);
     const effectIds = Object.keys(SPELL_RULE_EFFECTS);
 
-    expect(grimoireIds).toHaveLength(16);
+    expect(legacyIds).toHaveLength(16);
     expect(effectIds).toHaveLength(16);
 
-    for (const id of grimoireIds) {
+    for (const id of legacyIds) {
       expect(SPELL_RULE_EFFECTS[id]).toBeDefined();
     }
     for (const id of effectIds) {
-      expect(grimoireIds).toContain(id);
+      expect(legacyIds).toContain(id);
     }
   });
 
@@ -69,7 +91,7 @@ describe('levels.json data parity & integrity', () => {
         }
         if (level.allowedElements) {
           for (const el of level.allowedElements) {
-            expect(elementIds.has(el)).toBe(true);
+            expect(elementIds.has(normalizeElementId(el))).toBe(true);
           }
         }
       }
@@ -81,7 +103,7 @@ describe('levels.json data parity & integrity', () => {
 });
 
 describe('SaveSystem', () => {
-  it('saves and reloads full game state cleanly under kol_save_v2_2', () => {
+  it('saves and reloads full game state cleanly under kol_save_v3_0', () => {
     const storage = createMockStorage();
     const saveSys = new SaveSystem(storage);
     const now = 1_750_000_000_000;
@@ -104,7 +126,7 @@ describe('SaveSystem', () => {
     expect(storage.getItem(SAVE_STORAGE_KEY)).not.toBeNull();
 
     const reloaded = saveSys.load(now + 1000);
-    expect(reloaded.schemaVersion).toBe('2.2.0');
+    expect(reloaded.schemaVersion).toBe('3.0.0');
     expect(reloaded.language).toBe('en');
     expect(reloaded.currentWorldId).toBe(2);
     expect(reloaded.currentLevelId).toBe('w2_l1');
@@ -173,12 +195,18 @@ describe('I18nSystem', () => {
 });
 
 describe('PrincessVitalsSystem', () => {
-  it('accumulates exactly 34 fatigue over 40 normal moves (0.85/move)', () => {
+  it('accumulates exactly 24.8 fatigue over 40 normal moves (0.62/move) while low-mana spell spikes stay harsh (+8)', () => {
     const vitals = new PrincessVitalsSystem(createDefaultVitals(1_000_000));
     for (let i = 0; i < 40; i++) {
       vitals.recordNormalMove();
     }
-    expect(vitals.getState().fatigue).toBe(34);
+    expect(vitals.getState().fatigue).toBeCloseTo(24.8, 5);
+
+    const lowManaState = createDefaultVitals(1_000_000);
+    lowManaState.mana = 20;
+    const lowManaVitals = new PrincessVitalsSystem(lowManaState);
+    lowManaVitals.recordNormalMove(true);
+    expect(lowManaVitals.getState().fatigue).toBeCloseTo(8.62, 5);
   });
 
   it('applies +24h offline recovery leaving partial exhaustion (fatigue 90->30, hp 35->71)', () => {
@@ -283,16 +311,33 @@ describe('StorySystem', () => {
       })
     ).toBe('ending_free_departure');
 
-    // k=89, s=70, m=3, l=0 -> ending_sovereign_redress
+    // k=89, s=70, m=3, l=0 + choice_throne_justice -> ending_sovereign_redress
     expect(
-      story.evaluateEnding({
-        ...createDefaultNarrative(),
-        knowledge: 89,
-        sanity: 70,
-        mercyChoices: 3,
-        leaveChoices: 0
-      })
+      story.evaluateEnding(
+        {
+          ...createDefaultNarrative(),
+          knowledge: 89,
+          sanity: 70,
+          mercyChoices: 3,
+          leaveChoices: 0
+        },
+        { atEndingGate: true, w4ChoiceId: 'choice_throne_justice' }
+      )
     ).toBe('ending_sovereign_redress');
+
+    // Same stats with choice_free_departure MUST NEVER crown -> ending_free_departure
+    expect(
+      story.evaluateEnding(
+        {
+          ...createDefaultNarrative(),
+          knowledge: 89,
+          sanity: 70,
+          mercyChoices: 3,
+          leaveChoices: 0
+        },
+        { atEndingGate: true, w4ChoiceId: 'choice_free_departure' }
+      )
+    ).toBe('ending_free_departure');
 
     // soul=0 -> ending_death_silent
     expect(
@@ -326,33 +371,33 @@ describe('StorySystem', () => {
 });
 
 describe('SpellLogSystem', () => {
-  it('tracks repeat counts (xN) and grants insight bonus (+15 knowledge, +5 sanity) once at 10 discoveries', () => {
+  it('tracks repeat counts (xN) and grants insight bonus (+15 knowledge, +5 sanity) once at 13 discoveries', () => {
     const spellLog = new SpellLogSystem();
 
-    const first = spellLog.recordAttempt('rule_fire_ice_cancel', 'FLAME_TRIANGLE+FROST_HEX', 'cancel', 1000);
+    const first = spellLog.recordAttempt('int_fire_water', 'FIRE+WATER', 'cancel', 1000);
     expect(first.isNewDiscovery).toBe(true);
     expect(first.entry.count).toBe(1);
     expect(first.insightBonus.triggered).toBe(false);
 
-    const repeat = spellLog.recordAttempt('rule_fire_ice_cancel', 'FLAME_TRIANGLE+FROST_HEX', 'cancel', 2000);
+    const repeat = spellLog.recordAttempt('int_fire_water', 'FIRE+WATER', 'cancel', 2000);
     expect(repeat.isNewDiscovery).toBe(false);
     expect(repeat.entry.count).toBe(2);
     expect(spellLog.getDiscoveredCount()).toBe(1);
 
-    // Discover rules #2 through #9
-    for (let i = 2; i <= 9; i++) {
+    // Discover rules #2 through #12
+    for (let i = 2; i <= 12; i++) {
       const r = spellLog.recordAttempt(`rule_test_${i}`, `PAIR_${i}`, 'amplify', 2000 + i);
       expect(r.insightBonus.triggered).toBe(false);
     }
 
-    // Rule #10 triggers insight bonus exactly once
-    const tenth = spellLog.recordAttempt('rule_test_10', 'PAIR_10', 'crimson', 5000);
-    expect(tenth.uniqueDiscoveredCount).toBe(10);
-    expect(tenth.insightBonus).toEqual({ triggered: true, knowledge: 15, sanity: 5 });
+    // Rule #13 triggers insight bonus exactly once (13/21 ~ 62% parity with v1.0 10/16)
+    const thirteenth = spellLog.recordAttempt('rule_test_13', 'PAIR_13', 'crimson_overload', 5000);
+    expect(thirteenth.uniqueDiscoveredCount).toBe(13);
+    expect(thirteenth.insightBonus).toEqual({ triggered: true, knowledge: 15, sanity: 5 });
     expect(spellLog.isInsightBonusClaimed()).toBe(true);
 
-    // Rule #11 must NOT re-trigger insight bonus
-    const eleventh = spellLog.recordAttempt('rule_test_11', 'PAIR_11', 'drain', 6000);
-    expect(eleventh.insightBonus.triggered).toBe(false);
+    // Rule #14 must NOT re-trigger insight bonus
+    const fourteenth = spellLog.recordAttempt('rule_test_14', 'PAIR_14', 'drain', 6000);
+    expect(fourteenth.insightBonus.triggered).toBe(false);
   });
 });

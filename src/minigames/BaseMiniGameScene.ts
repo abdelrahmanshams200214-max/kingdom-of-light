@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, getNextCampaignNode, WORLDS } from '../config/balance';
+import { WorldStateSystem } from '../core/world/WorldStateSystem';
 import { REGISTRY_SERVICES_KEY, type GameRuntimeServices } from '../scenes/BootScene';
 import type { AppState, LevelConfig, LocalizedText, WorldConfig } from '../types/gameTypes';
 
@@ -133,6 +134,8 @@ export abstract class BaseMiniGameScene extends Phaser.Scene {
     if (reward > 0) {
       story.awardLevelKnowledgeOnce(this.levelConfig.id, reward, saveData.rewardedLevelIds);
     }
+    // Idempotent storyTick advancement (+1 strictly once per unique completed minigame stage)
+    WorldStateSystem.advanceStoryTickAndProcess(saveData, this.levelConfig.id);
     const nextNode = getNextCampaignNode(this.levelConfig.id);
     if (nextNode) {
       if (!saveData.unlockedLevelIds.includes(nextNode.level.id)) {

@@ -17,11 +17,11 @@ import type { ElementType, ObstacleType } from '../src/types/gameTypes';
 function makeCleanBoard(seed = 2026): BoardModel {
   const spawner = new WeightedSpawner({
     seed,
-    allowedElements: ['SUN_CIRCLE', 'LEAF_DIAMOND', 'FROST_HEX', 'FLAME_TRIANGLE']
+    allowedElements: ['LIGHT', 'EARTH', 'WATER', 'FIRE']
   });
   const board = new BoardModel(spawner, { rows: 8, cols: 8 });
   // Fill checkerboard pattern with zero initial matches
-  const pattern: ElementType[] = ['SUN_CIRCLE', 'LEAF_DIAMOND', 'FROST_HEX', 'FLAME_TRIANGLE'];
+  const pattern: ElementType[] = ['LIGHT', 'EARTH', 'WATER', 'FIRE'];
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
       board.setPieceForTest(r, c, pattern[(r * 2 + c) % 4]);
@@ -87,10 +87,10 @@ describe('Milestone 6 — Full 28-Station Campaign, Obstacles & 4 Endings', () =
     // 1. ice_1: cleared in 1 match hit
     {
       const board = makeCleanBoard(101);
-      board.setPieceForTest(4, 2, 'SUN_CIRCLE');
-      board.setPieceForTest(4, 3, 'SUN_CIRCLE');
-      board.setPieceForTest(4, 4, 'LEAF_DIAMOND');
-      board.setPieceForTest(4, 5, 'SUN_CIRCLE');
+      board.setPieceForTest(4, 2, 'LIGHT');
+      board.setPieceForTest(4, 3, 'LIGHT');
+      board.setPieceForTest(4, 4, 'EARTH');
+      board.setPieceForTest(4, 5, 'LIGHT');
       board.setObstacleForTest(4, 2, 'ice_1');
 
       const res = board.executeSwap({ row: 4, col: 4 }, { row: 4, col: 5 });
@@ -102,10 +102,10 @@ describe('Milestone 6 — Full 28-Station Campaign, Obstacles & 4 Endings', () =
     // 2. ice_2: 1st hit degrades ice_2 -> ice_1 (not yet counted); 2nd hit clears ice_1 -> none and credits ice_2!
     {
       const board = makeCleanBoard(202);
-      board.setPieceForTest(6, 2, 'SUN_CIRCLE');
-      board.setPieceForTest(6, 3, 'SUN_CIRCLE');
-      board.setPieceForTest(6, 4, 'LEAF_DIAMOND');
-      board.setPieceForTest(6, 5, 'SUN_CIRCLE');
+      board.setPieceForTest(6, 2, 'LIGHT');
+      board.setPieceForTest(6, 3, 'LIGHT');
+      board.setPieceForTest(6, 4, 'EARTH');
+      board.setPieceForTest(6, 5, 'LIGHT');
       board.setObstacleForTest(6, 2, 'ice_2');
 
       const hit1 = board.executeSwap({ row: 6, col: 4 }, { row: 6, col: 5 });
@@ -115,10 +115,10 @@ describe('Milestone 6 — Full 28-Station Campaign, Obstacles & 4 Endings', () =
       expect(board.getCell(6, 2)?.initialObstacle).toBe('ice_2');
 
       // Re-arrange row 6 without resetting obstacle state at (6, 2)
-      board.setPieceForTest(6, 2, 'FLAME_TRIANGLE');
-      board.setPieceForTest(6, 3, 'FLAME_TRIANGLE');
-      board.setPieceForTest(6, 4, 'FROST_HEX');
-      board.setPieceForTest(6, 5, 'FLAME_TRIANGLE');
+      board.setPieceForTest(6, 2, 'FIRE');
+      board.setPieceForTest(6, 3, 'FIRE');
+      board.setPieceForTest(6, 4, 'WATER');
+      board.setPieceForTest(6, 5, 'FIRE');
 
       const hit2 = board.executeSwap({ row: 6, col: 4 }, { row: 6, col: 5 });
       expect(hit2.valid).toBe(true);
@@ -129,10 +129,10 @@ describe('Milestone 6 — Full 28-Station Campaign, Obstacles & 4 Endings', () =
     // 3. lock: enters match, unlocks in place without deleting piece in step 0, and credits lock
     {
       const board = makeCleanBoard(303);
-      board.setPieceForTest(5, 2, 'FROST_HEX');
-      board.setPieceForTest(5, 3, 'FROST_HEX');
-      board.setPieceForTest(5, 4, 'LEAF_DIAMOND');
-      board.setPieceForTest(5, 5, 'FROST_HEX');
+      board.setPieceForTest(5, 2, 'WATER');
+      board.setPieceForTest(5, 3, 'WATER');
+      board.setPieceForTest(5, 4, 'EARTH');
+      board.setPieceForTest(5, 5, 'WATER');
       board.setObstacleForTest(5, 2, 'lock');
 
       const lockedPieceId = board.getCell(5, 2)!.piece!.id;
@@ -147,10 +147,10 @@ describe('Milestone 6 — Full 28-Station Campaign, Obstacles & 4 Endings', () =
     // 4. sand: cleared by orthogonal adjacent match (row 5 match clears sand at row 6!)
     {
       const board = makeCleanBoard(404);
-      board.setPieceForTest(5, 2, 'LEAF_DIAMOND');
-      board.setPieceForTest(5, 3, 'LEAF_DIAMOND');
-      board.setPieceForTest(5, 4, 'SUN_CIRCLE');
-      board.setPieceForTest(5, 5, 'LEAF_DIAMOND');
+      board.setPieceForTest(5, 2, 'EARTH');
+      board.setPieceForTest(5, 3, 'EARTH');
+      board.setPieceForTest(5, 4, 'LIGHT');
+      board.setPieceForTest(5, 5, 'EARTH');
       board.setObstacleForTest(6, 3, 'sand');
 
       const res = board.executeSwap({ row: 5, col: 4 }, { row: 5, col: 5 });
@@ -227,30 +227,32 @@ describe('Milestone 6 — Full 28-Station Campaign, Obstacles & 4 Endings', () =
       expect(ENDING_BY_ID.ending_death_silent.audioOverride).toBe('wind_empty');
     }
 
-    // PATH 2: Weak / Avoidant Path (mandatory 44 + weak choices = 49 < 60, no 10-rule bonus) -> ending_rosy_delusion
+    // PATH 2: Weak / Avoidant Path (mandatory 44 + weak choices = 46 < 58, no insight bonus) -> ending_rosy_delusion
     {
       const story = new StorySystem();
       const chosen: Record<string, string> = {};
       awardAllMandatoryKnowledge(story);
-      pickChoice(story, 'w1_choice', 'w1_hide_eyes', chosen); // +0 knowledge
-      pickChoice(story, 'w2_choice', 'w2_close_ledger', chosen); // +0 knowledge
-      pickChoice(story, 'w3_choice', 'w3_pass_silently', chosen); // +5 knowledge
-      pickChoice(story, 'w4_choice', 'choice_free_departure', chosen); // +0 knowledge
+      pickChoice(story, 'w1_choice', 'w1_hide_eyes', chosen); // +0 knowledge, sanity +5
+      pickChoice(story, 'w2_choice', 'w2_close_ledger', chosen); // +0 knowledge, leave +1
+      pickChoice(story, 'w3_choice', 'accept_as_is', chosen); // +2 knowledge
+      pickChoice(story, 'w4_choice', 'choice_free_departure', chosen); // +0 knowledge, leave +2
 
-      expect(story.getState().knowledge).toBe(49);
-      expect(story.evaluateEnding()).toBe('ending_rosy_delusion');
+      expect(story.getState().knowledge).toBe(46);
+      expect(story.evaluateEnding(undefined, { atEndingGate: true, chapterChoicesMade: chosen })).toBe(
+        'ending_rosy_delusion'
+      );
       expect(ENDING_BY_ID.ending_rosy_delusion.paletteOverride?.bg).toBe('#FF9CE3');
     }
 
-    // PATH 3: Aware Justice Path (mandatory 44 + truth/mercy choices 30 + Grimoire 10 rules 15 = 89) -> ending_sovereign_redress
+    // PATH 3: Aware Justice Path (mandatory 44 + truth/mercy choices 32 + Grimoire 13 rules 15 = 91) -> ending_sovereign_redress
     {
       const story = new StorySystem();
       const spellLog = new SpellLogSystem({}, false);
       const chosen: Record<string, string> = {};
       awardAllMandatoryKnowledge(story);
 
-      // Discover 10 unique rules in Grimoire -> triggers +15 knowledge, +5 sanity once
-      for (let i = 0; i < 10; i++) {
+      // Discover 13 unique rules in Grimoire -> triggers +15 knowledge, +5 sanity once
+      for (let i = 0; i < 13; i++) {
         const rule = GRIMOIRE_RULES[i];
         const r = spellLog.recordAttempt(rule.ruleId, rule.formula.join('+'), 'amplify', Date.now());
         if (r.insightBonus.triggered) {
@@ -261,25 +263,27 @@ describe('Milestone 6 — Full 28-Station Campaign, Obstacles & 4 Endings', () =
         }
       }
 
-      pickChoice(story, 'w1_choice', 'w1_demand_truth', chosen); // mercy +1, knowledge +6
+      pickChoice(story, 'w1_choice', 'w1_demand_truth', chosen); // knowledge +6 (0 mercy/leave)
       pickChoice(story, 'w2_choice', 'w2_memorize_names', chosen); // mercy +1, knowledge +8, sanity -4
-      pickChoice(story, 'w3_choice', 'w3_heal_guard', chosen); // mercy +1, soul -4, sanity +5, knowledge +4
+      pickChoice(story, 'w3_choice', 'prepare_alternative_first', chosen); // mercy +1, knowledge +6
       pickChoice(story, 'w4_choice', 'choice_throne_justice', chosen); // mercy +2, knowledge +12
 
-      expect(story.getState().knowledge).toBe(89);
-      expect(story.getState().mercyChoices).toBe(5);
+      expect(story.getState().knowledge).toBe(91);
+      expect(story.getState().mercyChoices).toBe(4);
       expect(story.getState().leaveChoices).toBe(0);
-      expect(story.evaluateEnding()).toBe('ending_sovereign_redress');
+      expect(story.evaluateEnding(undefined, { atEndingGate: true, chapterChoicesMade: chosen })).toBe(
+        'ending_sovereign_redress'
+      );
     }
 
-    // PATH 4: Aware Survivor / Leave Fallback (mandatory 44 + 10-rule Grimoire 15 + leave choices -> k=64 >= 60, leave > mercy) -> ending_free_departure
+    // PATH 4: Aware Survivor / Leave Fallback (mandatory 44 + 13-rule Grimoire 15 + reject_immediately + leave -> k=62 >= 58) -> ending_free_departure
     {
       const story = new StorySystem();
       const spellLog = new SpellLogSystem({}, false);
       const chosen: Record<string, string> = {};
       awardAllMandatoryKnowledge(story);
 
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 13; i++) {
         const rule = GRIMOIRE_RULES[i];
         const r = spellLog.recordAttempt(rule.ruleId, rule.formula.join('+'), 'amplify', Date.now());
         if (r.insightBonus.triggered) {
@@ -290,14 +294,16 @@ describe('Milestone 6 — Full 28-Station Campaign, Obstacles & 4 Endings', () =
         }
       }
 
-      pickChoice(story, 'w1_choice', 'w1_hide_eyes', chosen); // leave +1
+      pickChoice(story, 'w1_choice', 'w1_hide_eyes', chosen); // sanity +5 (0 mercy/leave)
       pickChoice(story, 'w2_choice', 'w2_close_ledger', chosen); // leave +1
-      pickChoice(story, 'w3_choice', 'w3_pass_silently', chosen); // leave +1, knowledge +5
+      pickChoice(story, 'w3_choice', 'reject_immediately', chosen); // knowledge +3
       pickChoice(story, 'w4_choice', 'choice_free_departure', chosen); // leave +2, sanity +10
 
-      expect(story.getState().knowledge).toBe(64);
-      expect(story.getState().leaveChoices).toBe(5);
-      expect(story.evaluateEnding()).toBe('ending_free_departure');
+      expect(story.getState().knowledge).toBe(62);
+      expect(story.getState().leaveChoices).toBe(3);
+      expect(story.evaluateEnding(undefined, { atEndingGate: true, chapterChoicesMade: chosen })).toBe(
+        'ending_free_departure'
+      );
     }
   });
 });

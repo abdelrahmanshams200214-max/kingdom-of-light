@@ -8,12 +8,16 @@ import {
   getWorldConfig,
   WORLDS
 } from '../config/balance';
+import { CompanionSystem } from '../core/world/CompanionSystem';
+import { DecisionLedger } from '../core/world/DecisionLedger';
+import { WorldStateSystem } from '../core/world/WorldStateSystem';
 import {
   ELEMENT_TEXTURE_KEY,
   PORTRAIT_CRACK_TEXTURE_KEY,
   PORTRAIT_TEXTURE_KEY
 } from '../renderer/ProceduralAssets';
 import type { AppState, ElementType, EndingId, LevelConfig, WorldConfig } from '../types/gameTypes';
+import { CompanionPickerModal } from '../ui/CompanionPickerModal';
 import { SpellLogModal } from '../ui/SpellLogModal';
 import { REGISTRY_SERVICES_KEY, type GameRuntimeServices } from './BootScene';
 
@@ -29,6 +33,7 @@ export class WorldMapScene extends Phaser.Scene {
   private rootEl: HTMLDivElement | null = null;
   private modalHostEl: HTMLDivElement | null = null;
   private spellLogModal!: SpellLogModal;
+  private companionPickerModal!: CompanionPickerModal;
   private unsubscribeI18n: (() => void) | null = null;
 
   constructor() {
@@ -48,6 +53,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.unsubscribeI18n = this.services.i18n.subscribe(() => {
       this.renderWorldMapUi();
       this.spellLogModal.refresh();
+      this.companionPickerModal.refresh();
     });
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
@@ -147,6 +153,7 @@ export class WorldMapScene extends Phaser.Scene {
       this.services.spellLog,
       runeIcons
     );
+    this.companionPickerModal = new CompanionPickerModal(modalHost, this.services.i18n);
 
     this.renderWorldMapUi();
   }
@@ -206,7 +213,7 @@ export class WorldMapScene extends Phaser.Scene {
     logBtn.addEventListener('click', () => {
       this.services.audio.unlock();
       this.services.audio.playUiClick();
-      this.spellLogModal.openSpellLog(() => {});
+      this.spellLogModal.openSpellLog(() => {}, this.services.saveData);
     });
 
     const langBtn = document.createElement('button');
@@ -341,13 +348,20 @@ export class WorldMapScene extends Phaser.Scene {
     const firstId = world.levels[0].id;
     const worldUnlocked = world.worldId === 1 || unlockedSet.has(firstId) || world.levels.some((l) => unlockedSet.has(l.id));
     const choiceId = `w${world.worldId}_choice`;
-    const worldCompleted = Boolean(saveData.chapterChoicesMade[choiceId]);
+    const ledger = new DecisionLedger(saveData.decisionLedger);
+    const worldCompleted =
+      Boolean(saveData.chapterChoicesMade[choiceId]) || ledger.hasDecision(choiceId);
 
+    const tickedSet = new Set(saveData.worldState.storyTickAdvancedLevelIds);
     let unlockedCount = 0;
+    let tickedCount = 0;
     for (const l of world.levels) {
       if (unlockedSet.has(l.id)) unlockedCount += 1;
+      if (tickedSet.has(l.id)) tickedCount += 1;
     }
-    const completedCount = worldCompleted ? 7 : Math.max(0, unlockedCount - 1);
+    const completedCount = worldCompleted
+      ? 7
+      : Math.min(6, Math.max(tickedCount, Math.max(0, unlockedCount - 1)));
 
     const card = document.createElement('div');
     card.id = `wmap-world-${world.worldId}`;
@@ -413,9 +427,79 @@ export class WorldMapScene extends Phaser.Scene {
       });
 
       card.append(stationsGrid);
+
+      // Chapters 2–4 Companion Picker button (strictly ABSENT in Chapter 1!)
+      if (CompanionSystem.isCompanionPickerAvailableForWorld(world.worldId)) {
+        const activeNames = CompanionSystem.getActiveCompanionsForWorld(
+          saveData.worldState,
+          world.worldId
+        )
+          .map((id) => CompanionSystem.getCompanionById(id))
+          .filter((c): c is NonNullable<typeof c> => Boolean(c))
+          .map((c) => i18n.t(c.name));
+
+        const compBtn = document.createElement('button');
+        compBtn.type = 'button';
+        compBtn.id = `btn-w${world.worldId}-companions`;
+        compBtn.className = 'kol-action-btn';
+        compBtn.style.minHeight = '44px';
+        compBtn.style.width = '100%';
+        compBtn.textContent =
+          activeNames.length > 0
+            ? i18n.t({
+                ar: `مرافقو الفصل ${world.worldId}: ${activeNames.join(' + ')} (تعديل)`,
+                en: `Ch ${world.worldId} Companions: ${activeNames.join(' + ')} (Change)`
+              })
+            : i18n.t({
+                ar: `اختيار مرافقي الفصل ${world.worldId} (حدّ أقصى 2)`,
+                en: `Choose Chapter ${world.worldId} Companions (Max 2)`
+              });
+        compBtn.addEventListener('click', () => {
+          this.services.audio.unlock();
+          this.services.audio.playUiClick();
+          this.openCompanionPicker(world.worldId, false);
+        });
+        card.append(compBtn);
+      }
     }
 
     return card;
+  }
+
+  private openCompanionPicker(
+    worldId: number,
+    preLaunchPrompt: boolean,
+    onAfterConfirm?: () => void
+  ): void {
+    if (!CompanionSystem.isCompanionPickerAvailableForWorld(worldId)) {
+      return;
+    }
+    this.companionPickerModal.open(
+      this.services.saveData,
+      {
+        onConfirm: (selected) => {
+          this.services.audio.playUiClick();
+          CompanionSystem.setActiveCompanions(
+            this.services.saveData.worldState,
+            selected,
+            false,
+            worldId
+          );
+          if (worldId === 3) {
+            WorldStateSystem.setFact(this.services.saveData.worldState, 'w3_companion_picker_seen');
+          }
+          this.services.saveSystem.save(this.services.saveData);
+          this.renderWorldMapUi();
+          if (onAfterConfirm) {
+            onAfterConfirm();
+          }
+        },
+        onCancel: () => {
+          this.services.audio.playUiClick();
+        }
+      },
+      { worldId, preLaunchPrompt }
+    );
   }
 
   private formatStationChip(lvl: LevelConfig, idx: number): string {
@@ -429,7 +513,20 @@ export class WorldMapScene extends Phaser.Scene {
     return i18n.t({ ar: '✦ قرار', en: '✦ Choice' });
   }
 
-  private launchStation(world: WorldConfig, lvl: LevelConfig): void {
+  private launchStation(world: WorldConfig, lvl: LevelConfig, skipCompanionPrompt = false): void {
+    // Auto-open Companion Picker before first Chapter 3 entry (in normal production mode without ?dev=1!)
+    // so players never accidentally trigger soloFallback without choosing Salma & Siraj.
+    if (
+      world.worldId === 3 &&
+      !skipCompanionPrompt &&
+      !this.services.saveData.worldState.facts.includes('w3_companion_picker_seen')
+    ) {
+      this.openCompanionPicker(3, true, () => {
+        this.launchStation(world, lvl, true);
+      });
+      return;
+    }
+
     this.services.saveData.currentWorldId = world.worldId;
     this.services.saveData.currentLevelId = lvl.id;
     this.services.saveSystem.save(this.services.saveData);
@@ -548,10 +645,14 @@ export class WorldMapScene extends Phaser.Scene {
   };
 
   public hasOpenModal(): boolean {
-    return Boolean(this.spellLogModal?.isOpen());
+    return Boolean(this.companionPickerModal?.isOpen() || this.spellLogModal?.isOpen());
   }
 
   public closeOpenModal(): boolean {
+    if (this.companionPickerModal?.isOpen()) {
+      this.companionPickerModal.close();
+      return true;
+    }
     if (this.spellLogModal?.isOpen()) {
       this.spellLogModal.close();
       return true;
@@ -565,6 +666,7 @@ export class WorldMapScene extends Phaser.Scene {
       this.unsubscribeI18n();
       this.unsubscribeI18n = null;
     }
+    this.companionPickerModal?.close();
     this.spellLogModal?.close();
     this.rootEl?.remove();
     this.modalHostEl?.remove();

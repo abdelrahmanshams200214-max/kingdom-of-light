@@ -1,3 +1,4 @@
+import { getLevelElementSchedule } from '../../magic/ElementSystem';
 import type {
   ElementType,
   LevelObstacleEntry,
@@ -16,6 +17,7 @@ export interface Piece {
   id: number;
   element: ElementType;
   special: SpecialType;
+  corrupted: boolean;
 }
 
 export interface Cell {
@@ -56,7 +58,7 @@ export interface ValidMove {
   to: GridPos;
   priority: number;
   elements: ElementType[];
-  involvesBlood: boolean;
+  involvesCorrupted: boolean;
   isSpecialCombo: boolean;
 }
 
@@ -66,6 +68,7 @@ export interface ClearedPieceRecord {
   pieceId: number;
   element: ElementType;
   special: SpecialType;
+  corrupted: boolean;
 }
 
 export interface DamagedObstacleRecord {
@@ -79,6 +82,7 @@ export interface FallRecord {
   pieceId: number;
   element: ElementType;
   special: SpecialType;
+  corrupted: boolean;
   fromRow: number;
   toRow: number;
   col: number;
@@ -88,6 +92,7 @@ export interface SpawnRecord {
   pieceId: number;
   element: ElementType;
   special: SpecialType;
+  corrupted: boolean;
   row: number;
   col: number;
   spawnOffsetRows: number;
@@ -126,6 +131,8 @@ export interface SwapResolutionResult {
   shuffled: boolean;
   swappedElements: [ElementType, ElementType] | null;
   directSpellPair: [ElementType, ElementType] | null;
+  directSpellPairCorrupted: [boolean, boolean] | null;
+  involvesCorrupted: boolean;
   primaryElement: ElementType | null;
   maxMatchLength: number;
   hasLTShape: boolean;
@@ -150,12 +157,14 @@ export interface SpellBoardEffectResult {
 }
 
 export interface BoardInitConfig {
+  levelId?: string;
   rows?: number;
   cols?: number;
   obstacles?: LevelObstacleEntry[];
   hasQuestionBox?: boolean;
   questionBoxPos?: GridPos;
   questionBoxHitsRequired?: number;
+  forbidHiddenCorruptedUnderSandOrLock?: boolean;
 }
 
 const MAX_CASCADE_STEPS = 40;
@@ -172,6 +181,7 @@ export class BoardModel {
   private readonly spawner: WeightedSpawner;
   private nextPieceId = 1;
   private questionBoxPos: GridPos | null = null;
+  private forbidHiddenCorruptedUnderSandOrLock = false;
 
   constructor(spawner: WeightedSpawner, config: BoardInitConfig = {}) {
     this.rows = config.rows ?? 8;
@@ -184,6 +194,10 @@ export class BoardModel {
   public initBoard(config: BoardInitConfig = {}): void {
     this.grid.length = 0;
     this.questionBoxPos = null;
+    const schedule = config.levelId ? getLevelElementSchedule(config.levelId) : null;
+    this.forbidHiddenCorruptedUnderSandOrLock = Boolean(
+      config.forbidHiddenCorruptedUnderSandOrLock ?? schedule?.forbidHiddenCorruptedUnderSandOrLock
+    );
 
     for (let r = 0; r < this.rows; r++) {
       const rowCells: Cell[] = [];
@@ -260,13 +274,18 @@ export class BoardModel {
           exclude.add(this.grid[r - 1][c].piece!.element);
         }
 
-        cell.piece = this.createPiece(this.spawner.spawnElement({ exclude }), 'none');
+        const allowCorrupted = !(
+          this.forbidHiddenCorruptedUnderSandOrLock && cell.obstacle === 'sand'
+        );
+        const spec = this.spawner.spawnPieceSpec({ exclude, allowCorrupted });
+        cell.piece = this.createPiece(spec.element, 'none', spec.corrupted);
       }
     }
 
     if (this.findValidMoves().length === 0) {
       this.smartShuffle();
     }
+    this.enforceCorruptedVisibilityRule();
   }
 
   public getSpawner(): WeightedSpawner {
@@ -287,18 +306,42 @@ export class BoardModel {
     return cell.isQuestionBox ? cell : null;
   }
 
-  public createPiece(element: ElementType, special: SpecialType = 'none'): Piece {
+  public createPiece(
+    element: ElementType,
+    special: SpecialType = 'none',
+    corrupted = false
+  ): Piece {
     return {
       id: this.nextPieceId++,
       element,
-      special
+      special,
+      corrupted
     };
   }
 
-  public setPieceForTest(row: number, col: number, element: ElementType, special: SpecialType = 'none'): void {
+  public setPieceForTest(
+    row: number,
+    col: number,
+    element: ElementType,
+    special: SpecialType = 'none',
+    corrupted = false
+  ): void {
     const cell = this.getCell(row, col);
     if (!cell || cell.isQuestionBox) return;
-    cell.piece = this.createPiece(element, special);
+    cell.piece = this.createPiece(element, special, corrupted);
+  }
+
+  public isCorruptedHiddenGuardActive(): boolean {
+    return this.forbidHiddenCorruptedUnderSandOrLock;
+  }
+
+  private enforceCorruptedVisibilityRule(): void {
+    if (!this.forbidHiddenCorruptedUnderSandOrLock) return;
+    for (const cell of this.getAllPlayableCells()) {
+      if ((cell.obstacle === 'sand' || cell.obstacle === 'lock') && cell.piece?.corrupted) {
+        cell.piece.corrupted = false;
+      }
+    }
   }
 
   public setObstacleForTest(row: number, col: number, obstacle: ObstacleType): void {
@@ -504,7 +547,7 @@ export class BoardModel {
           to: b,
           priority: isBothSpecial || isColorBomb ? 100 : 75,
           elements: [pa.element, pb.element],
-          involvesBlood: pa.element === 'BLOOD_SIGIL' || pb.element === 'BLOOD_SIGIL',
+          involvesCorrupted: pa.corrupted || pb.corrupted,
           isSpecialCombo: true
         });
         return;
@@ -514,17 +557,25 @@ export class BoardModel {
       ca.piece = pb;
       cb.piece = pa;
       const matches = this.findMatches([a, b]);
+      let involvesCorrupted = false;
+      for (const m of matches) {
+        for (const p of m.cells) {
+          if (this.grid[p.row][p.col].piece?.corrupted) {
+            involvesCorrupted = true;
+            break;
+          }
+        }
+        if (involvesCorrupted) break;
+      }
       ca.piece = pa;
       cb.piece = pb;
 
       if (matches.length > 0) {
         let priority = 30;
-        let involvesBlood = false;
         const elements: ElementType[] = [];
 
         for (const m of matches) {
           elements.push(m.element);
-          if (m.element === 'BLOOD_SIGIL') involvesBlood = true;
           if (m.shape === 'line5') priority = Math.max(priority, 85);
           else if (m.shape === 'lt') priority = Math.max(priority, 68);
           else if (m.shape === 'line4_h' || m.shape === 'line4_v') priority = Math.max(priority, 52);
@@ -535,7 +586,7 @@ export class BoardModel {
           to: b,
           priority,
           elements,
-          involvesBlood,
+          involvesCorrupted,
           isSpecialCombo: false
         });
       }
@@ -561,6 +612,8 @@ export class BoardModel {
       shuffled: false,
       swappedElements: null,
       directSpellPair: null,
+      directSpellPairCorrupted: null,
+      involvesCorrupted: false,
       primaryElement: null,
       maxMatchLength: 0,
       hasLTShape: false,
@@ -596,11 +649,11 @@ export class BoardModel {
     const steps: ResolutionStep[] = [];
     let comboStep = 1;
     let directSpellPair: [ElementType, ElementType] | null = null;
+    let directSpellPairCorrupted: [boolean, boolean] | null = null;
 
     if (comboKind) {
-      if (pa.element !== pb.element) {
-        directSpellPair = [pa.element, pb.element];
-      }
+      directSpellPair = [pa.element, pb.element];
+      directSpellPairCorrupted = [pa.corrupted, pb.corrupted];
       const step = this.resolveSpecialComboStep(from, to, pb, pa, comboKind, comboStep);
       steps.push(step);
       comboStep += 1;
@@ -623,8 +676,19 @@ export class BoardModel {
     if (this.findValidMoves().length === 0) {
       shuffled = this.smartShuffle();
     }
+    this.enforceCorruptedVisibilityRule();
+
+    // Update Smart Tactical Pulse counter strictly once per valid player move
+    const createdSpecialOr4Plus = steps.some(
+      (s) => s.spawnedSpecials.length > 0 || s.maxMatchLength >= 4 || s.hasLTShape || s.specialComboType !== null
+    );
+    this.spawner.recordMoveSpecialOutcome(createdSpecialOr4Plus);
 
     const firstStep = steps[0];
+    const involvesCorrupted = Boolean(
+      (firstStep && firstStep.clearedCells.some((c) => c.corrupted)) ||
+        (comboKind && (pa.corrupted || pb.corrupted))
+    );
     const totalCollectedByElement: Partial<Record<ElementType, number>> = {};
     const totalClearedObstaclesByType: Partial<Record<ObstacleType, number>> = {};
     const questionBoxHitsInMove: QuestionBoxHitRecord[] = [];
@@ -651,6 +715,8 @@ export class BoardModel {
       shuffled,
       swappedElements,
       directSpellPair,
+      directSpellPairCorrupted,
+      involvesCorrupted,
       primaryElement: firstStep?.primaryElement ?? pa.element,
       maxMatchLength: firstStep?.maxMatchLength ?? 3,
       hasLTShape: firstStep?.hasLTShape ?? false,
@@ -702,12 +768,78 @@ export class BoardModel {
     };
 
     switch (effect) {
-      case 'clear_cross': {
+      case 'clear_cross':
+      case 'shield_cell_and_clear_cross':
+      case 'strip_layer_row_and_col': {
         for (let c = 0; c < this.cols; c++) addCellIfValid(anchorPos.row, c);
         for (let r = 0; r < this.rows; r++) addCellIfValid(r, anchorPos.col);
         break;
       }
-      case 'clear_most_common': {
+      case 'clear_cross_wide': {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let c = 0; c < this.cols; c++) addCellIfValid(anchorPos.row + dr, c);
+        }
+        for (let dc = -1; dc <= 1; dc++) {
+          for (let r = 0; r < this.rows; r++) addCellIfValid(r, anchorPos.col + dc);
+        }
+        break;
+      }
+      case 'clear_row': {
+        for (let c = 0; c < this.cols; c++) addCellIfValid(anchorPos.row, c);
+        break;
+      }
+      case 'highlight_clue_and_clear_col': {
+        for (let r = 0; r < this.rows; r++) addCellIfValid(r, anchorPos.col);
+        break;
+      }
+      case 'blinding_flash_clear_col_wide': {
+        for (let dc = -1; dc <= 1; dc++) {
+          for (let r = 0; r < this.rows; r++) addCellIfValid(r, anchorPos.col + dc);
+        }
+        break;
+      }
+      case 'clear_edges_light': {
+        for (let c = 0; c < this.cols; c++) {
+          addCellIfValid(0, c);
+          addCellIfValid(this.rows - 1, c);
+        }
+        for (let r = 1; r < this.rows - 1; r++) {
+          addCellIfValid(r, 0);
+          addCellIfValid(r, this.cols - 1);
+        }
+        break;
+      }
+      case 'clear_sand_cells': {
+        const sands = this.getAllPlayableCells().filter((c) => c.obstacle === 'sand');
+        for (const cell of sands.slice(0, 4)) {
+          cell.obstacle = 'none';
+          cell.initialObstacle = 'none';
+          damagedObstacles.push({ row: cell.row, col: cell.col, prev: 'sand', next: 'none' });
+          clearedObstaclesByType.sand = (clearedObstaclesByType.sand ?? 0) + 1;
+        }
+        break;
+      }
+      case 'melt_ice_or_cancel': {
+        const icy = this.getAllPlayableCells().filter(
+          (c) => c.obstacle === 'ice_1' || c.obstacle === 'ice_2'
+        );
+        if (icy.length > 0) {
+          const picked = icy[this.spawner.nextInt(icy.length)];
+          const prev = picked.obstacle;
+          const next = this.damageObstacleLayers(prev, 1);
+          picked.obstacle = next;
+          damagedObstacles.push({ row: picked.row, col: picked.col, prev, next });
+          if (next === 'none') {
+            const key = picked.initialObstacle === 'ice_2' ? 'ice_2' : prev;
+            clearedObstaclesByType[key] = (clearedObstaclesByType[key] ?? 0) + 1;
+            picked.initialObstacle = 'none';
+          }
+        }
+        break;
+      }
+      case 'clear_most_common':
+      case 'clear_most_common_element':
+      case 'blinding_nova': {
         const targetEl = this.findMostCommonElement();
         if (targetEl) {
           for (const cell of this.getAllPlayableCells()) {
@@ -717,21 +849,45 @@ export class BoardModel {
         break;
       }
       case 'extra_move_and_freeze':
-      case 'freeze_tiles': {
-        freezeRandomCells(freezeCount);
+      case 'freeze_tiles':
+      case 'freeze_two_protect_memory':
+      case 'burial_lock_3x3':
+      case 'petrify_zone_heavy': {
+        freezeRandomCells(freezeCount > 0 ? freezeCount : 2);
         break;
       }
-      case 'purify_blood_tile': {
-        const bloodCells = this.getAllPlayableCells().filter((c) => c.piece?.element === 'BLOOD_SIGIL');
-        if (bloodCells.length > 0) {
-          const picked = bloodCells[this.spawner.nextInt(bloodCells.length)];
-          const newEl: ElementType = this.spawner.nextInt(2) === 0 ? 'SUN_CIRCLE' : 'LEAF_DIAMOND';
-          picked.piece = this.createPiece(newEl, 'none');
-          purifiedCells.push({ row: picked.row, col: picked.col, newElement: newEl });
+      case 'contain_corrupted_tile_to_ice': {
+        const corruptedCells = this.getAllPlayableCells().filter(
+          (c) => c.piece?.corrupted && !c.isQuestionBox && c.obstacle === 'none'
+        );
+        if (corruptedCells.length > 0) {
+          const picked = corruptedCells[this.spawner.nextInt(corruptedCells.length)];
+          picked.piece!.corrupted = false;
+          picked.obstacle = 'ice_1';
+          frozenCells.push({ row: picked.row, col: picked.col });
+          purifiedCells.push({ row: picked.row, col: picked.col, newElement: picked.piece!.element });
+        } else {
+          freezeRandomCells(Math.max(1, freezeCount));
         }
         break;
       }
-      case 'unlock_one': {
+      case 'purify_blood_tile':
+      case 'purify_corrupted_tile': {
+        const corruptedCells = this.getAllPlayableCells().filter((c) => c.piece?.corrupted);
+        if (corruptedCells.length > 0) {
+          const picked = corruptedCells[this.spawner.nextInt(corruptedCells.length)];
+          picked.piece!.corrupted = false;
+          purifiedCells.push({ row: picked.row, col: picked.col, newElement: picked.piece!.element });
+        }
+        break;
+      }
+      case 'purge_all_corrupted_cost_hp': {
+        const purged = this.purifyAllCorruptedTiles();
+        purifiedCells.push(...purged);
+        break;
+      }
+      case 'unlock_one':
+      case 'unlock_one_quietly': {
         const locked = this.getAllPlayableCells().filter((c) => c.obstacle === 'lock');
         if (locked.length > 0) {
           const picked = locked[this.spawner.nextInt(locked.length)];
@@ -742,7 +898,8 @@ export class BoardModel {
         }
         break;
       }
-      case 'unlock_all': {
+      case 'unlock_all':
+      case 'unlock_all_corrupt_trace': {
         for (const cell of this.getAllPlayableCells()) {
           if (cell.obstacle === 'lock') {
             cell.obstacle = 'none';
@@ -753,7 +910,8 @@ export class BoardModel {
         }
         break;
       }
-      case 'clear_row_and_freeze': {
+      case 'clear_row_and_freeze':
+      case 'abyss_freeze_row': {
         for (let c = 0; c < this.cols; c++) addCellIfValid(anchorPos.row, c);
         const edgeCandidates: GridPos[] = [];
         for (const dr of [-1, 1]) {
@@ -766,12 +924,20 @@ export class BoardModel {
             }
           }
         }
-        freezeRandomCells(freezeCount, edgeCandidates.length >= freezeCount ? edgeCandidates : undefined);
+        const fCount = freezeCount > 0 ? freezeCount : 2;
+        freezeRandomCells(fCount, edgeCandidates.length >= fCount ? edgeCandidates : undefined);
         break;
       }
       case 'clear_3x3':
-      case 'clear_3x3_double_obstacle': {
-        doubleObstacleDamage = effect === 'clear_3x3_double_obstacle';
+      case 'clear_3x3_double_obstacle':
+      case 'scalding_burst_3x3':
+      case 'shatter_locks_area_3x3':
+      case 'reveal_and_clear_3x3_soft':
+      case 'clear_target_3x3':
+      case 'rigid_bastion_hurt_hp':
+      case 'void_rift_erase_cost_sanity': {
+        doubleObstacleDamage =
+          effect === 'clear_3x3_double_obstacle' || effect === 'shatter_locks_area_3x3';
         for (let dr = -1; dr <= 1; dr++) {
           for (let dc = -1; dc <= 1; dc++) {
             addCellIfValid(anchorPos.row + dr, anchorPos.col + dc);
@@ -779,9 +945,34 @@ export class BoardModel {
         }
         break;
       }
-      case 'clear_5x5': {
+      case 'overburn_4x4': {
+        doubleObstacleDamage = true;
+        for (let dr = -1; dr <= 2; dr++) {
+          for (let dc = -1; dc <= 2; dc++) {
+            addCellIfValid(anchorPos.row + dr, anchorPos.col + dc);
+          }
+        }
+        break;
+      }
+      case 'clear_5x5':
+      case 'searing_beam_5x5':
+      case 'false_light_5x5_truth_shock': {
+        doubleObstacleDamage = true;
         for (let dr = -2; dr <= 2; dr++) {
           for (let dc = -2; dc <= 2; dc++) {
+            addCellIfValid(anchorPos.row + dr, anchorPos.col + dc);
+          }
+        }
+        break;
+      }
+      case 'soft_shuffle_free_cap1': {
+        this.smartShuffle();
+        break;
+      }
+      case 'storm_shuffle_and_clear':
+      case 'cyclone_scatter': {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
             addCellIfValid(anchorPos.row + dr, anchorPos.col + dc);
           }
         }
@@ -790,6 +981,15 @@ export class BoardModel {
       case 'echo_score_bonus':
       case 'cancel_spell':
       case 'shadow_insight':
+      case 'restore_and_calm':
+      case 'forced_siphon_mana_cost_hp':
+      case 'conceal_hazard_one_turn':
+      case 'mute_board_drain_sanity':
+      case 'silent_eclipse_reveal_trace':
+      case 'extra_move_on_ice_and_mana':
+      case 'tidal_surge_drain_fatigue':
+      case 'fortify_cell_and_restore_hp':
+      case 'deep_isolation_calm_memory':
         break;
     }
 
@@ -829,7 +1029,8 @@ export class BoardModel {
             col: c,
             pieceId: cell.piece.id,
             element: cell.piece.element,
-            special: cell.piece.special
+            special: cell.piece.special,
+            corrupted: cell.piece.corrupted
           });
           collectedByElement[cell.piece.element] = (collectedByElement[cell.piece.element] ?? 0) + 1;
           cell.piece = null;
@@ -875,27 +1076,29 @@ export class BoardModel {
     };
   }
 
-  public purifyAllBloodTiles(): Array<{ row: number; col: number; newElement: ElementType }> {
+  public purifyAllCorruptedTiles(): Array<{ row: number; col: number; newElement: ElementType }> {
     const converted: Array<{ row: number; col: number; newElement: ElementType }> = [];
     for (const cell of this.getAllPlayableCells()) {
-      if (cell.piece?.element === 'BLOOD_SIGIL') {
-        const newElement: ElementType =
-          (cell.row + cell.col) % 2 === 0 ? 'SUN_CIRCLE' : 'LEAF_DIAMOND';
-        cell.piece = this.createPiece(newElement, cell.piece.special);
-        converted.push({ row: cell.row, col: cell.col, newElement });
+      if (cell.piece?.corrupted) {
+        cell.piece.corrupted = false;
+        converted.push({ row: cell.row, col: cell.col, newElement: cell.piece.element });
       }
     }
     return converted;
   }
 
-  public injectBloodSigils(count = 6): GridPos[] {
+  public purifyAllBloodTiles(): Array<{ row: number; col: number; newElement: ElementType }> {
+    return this.purifyAllCorruptedTiles();
+  }
+
+  public injectCorruptedTiles(count = 6): GridPos[] {
     const candidates = this.getAllPlayableCells().filter(
       (c) =>
         !c.isQuestionBox &&
         c.obstacle === 'none' &&
         c.piece !== null &&
         c.piece.special === 'none' &&
-        c.piece.element !== 'BLOOD_SIGIL'
+        !c.piece.corrupted
     );
     const placed: GridPos[] = [];
     const pool = [...candidates];
@@ -903,16 +1106,14 @@ export class BoardModel {
     for (let i = 0; i < count && pool.length > 0; i++) {
       const idx = this.spawner.nextInt(pool.length);
       const cell = pool.splice(idx, 1)[0];
-      const prev = cell.piece!;
-      cell.piece = this.createPiece('BLOOD_SIGIL', 'none');
-      if (this.findMatches().length > 0) {
-        // Avoid accidental instant 3-in-a-row on injection
-        cell.piece = prev;
-      } else {
-        placed.push({ row: cell.row, col: cell.col });
-      }
+      cell.piece!.corrupted = true;
+      placed.push({ row: cell.row, col: cell.col });
     }
     return placed;
+  }
+
+  public injectBloodSigils(count = 6): GridPos[] {
+    return this.injectCorruptedTiles(count);
   }
 
   public smartShuffle(): boolean {
@@ -937,6 +1138,7 @@ export class BoardModel {
       }
 
       if (this.findMatches().length === 0 && this.findValidMoves().length >= 1) {
+        this.enforceCorruptedVisibilityRule();
         return true;
       }
     }
@@ -950,7 +1152,7 @@ export class BoardModel {
 
     const { matchCells: [p1, p2, p3], bridgeCell } = pattern;
     const others = this.spawner.getEffectiveElements().filter((e) => e !== fallbackElement);
-    const safeAlt = others[0] ?? 'LEAF_DIAMOND';
+    const safeAlt = others[0] ?? 'EARTH';
 
     this.grid[p1.row][p1.col].piece = this.createPiece(fallbackElement, 'none');
     this.grid[p2.row][p2.col].piece = this.createPiece(fallbackElement, 'none');
@@ -1236,7 +1438,8 @@ export class BoardModel {
           col: c,
           pieceId: cell.piece.id,
           element: cell.piece.element,
-          special: cell.piece.special
+          special: cell.piece.special,
+          corrupted: cell.piece.corrupted
         });
         collectedByElement[cell.piece.element] = (collectedByElement[cell.piece.element] ?? 0) + 1;
         cell.piece = null;
@@ -1366,7 +1569,8 @@ export class BoardModel {
           col: c,
           pieceId: cell.piece.id,
           element: cell.piece.element,
-          special: cell.piece.special
+          special: cell.piece.special,
+          corrupted: cell.piece.corrupted
         });
         collectedByElement[cell.piece.element] = (collectedByElement[cell.piece.element] ?? 0) + 1;
         cell.piece = null;
@@ -1509,6 +1713,7 @@ export class BoardModel {
               pieceId: target.piece.id,
               element: target.piece.element,
               special: target.piece.special,
+              corrupted: target.piece.corrupted,
               fromRow: srcR,
               toRow: r,
               col: c
@@ -1520,6 +1725,7 @@ export class BoardModel {
 
       // Refill empty slots from top
       let spawnCountInCol = 0;
+      const dominantEl = this.spawner.isTacticalPulseActive() ? this.findMostCommonElement() : null;
       for (let r = this.rows - 1; r >= 0; r--) {
         const cell = this.grid[r][c];
         if (!cell.playable || cell.isQuestionBox || cell.obstacle === 'lock' || cell.piece !== null) {
@@ -1528,15 +1734,21 @@ export class BoardModel {
         spawnCountInCol += 1;
         const neighborEl =
           r + 1 < this.rows && this.grid[r + 1][c].piece ? this.grid[r + 1][c].piece!.element : null;
-        const newPiece = this.createPiece(
-          this.spawner.spawnElement({ neighborElement: neighborEl }),
-          'none'
+        const allowCorrupted = !(
+          this.forbidHiddenCorruptedUnderSandOrLock && cell.obstacle === 'sand'
         );
+        const spec = this.spawner.spawnPieceSpec({
+          neighborElement: neighborEl,
+          dominantElement: dominantEl,
+          allowCorrupted
+        });
+        const newPiece = this.createPiece(spec.element, 'none', spec.corrupted);
         cell.piece = newPiece;
         spawns.push({
           pieceId: newPiece.id,
           element: newPiece.element,
           special: newPiece.special,
+          corrupted: newPiece.corrupted,
           row: r,
           col: c,
           spawnOffsetRows: spawnCountInCol

@@ -1,6 +1,9 @@
 import { ELEMENT_BY_ID } from '../config/balance';
 import type { I18nSystem } from '../core/I18nSystem';
+import { CompanionSystem } from '../core/world/CompanionSystem';
+import { normalizeElementId } from '../magic/ElementSystem';
 import type {
+  AltarSlotState,
   ElementType,
   EternalMode,
   LevelGoal,
@@ -37,12 +40,14 @@ export interface HudSnapshot {
   portraitKey: PortraitKey;
   portraitCrackLevel: PortraitCrackLevel;
   unlockedLevelIds: string[];
-  altarSlots: [ElementType | null, ElementType | null];
+  altarSlots: [AltarSlotState | null, AltarSlotState | null];
   discoveredSpellsCount: number;
   totalSpellsCount: number;
   curseTriggered: boolean;
   isSilentRuin: boolean;
   muted: boolean;
+  activeCompanions?: string[];
+  repairingCurrentActive?: boolean;
 }
 
 export interface HudCallbacks {
@@ -91,6 +96,7 @@ export class HudOverlay {
   private fatigueFillEl: HTMLDivElement | null = null;
 
   private altarSlotEls: [HTMLDivElement | null, HTMLDivElement | null] = [null, null];
+  private altarCompanionWrapEl: HTMLDivElement | null = null;
   private barkEl: HTMLDivElement | null = null;
   private toastEl: HTMLDivElement | null = null;
   private modalHostEl: HTMLDivElement | null = null;
@@ -243,25 +249,66 @@ export class HudOverlay {
       this.fatigueFillEl.style.width = `${Math.max(0, Math.min(100, (v.fatigue / v.maxFatigue) * 100))}%`;
     }
 
-    // 2-Rune Spell Altar slots
+    // 2-Rune Spell Altar slots (neutral element + optional Crimson Overload highlight)
     for (let i = 0; i < 2; i++) {
       const slotEl = this.altarSlotEls[i];
-      const elType = snapshot.altarSlots[i];
+      const slotState = snapshot.altarSlots[i];
       if (!slotEl) continue;
-      slotEl.classList.toggle('is-charged', elType !== null);
-      if (elType) {
+      slotEl.classList.toggle('is-charged', slotState !== null && !slotState.corrupted);
+      slotEl.classList.toggle('is-crimson', Boolean(slotState?.corrupted));
+      if (slotState) {
         const iconImg = document.createElement('img');
-        iconImg.src = this.runeIcons[elType];
-        iconImg.alt = elType;
+        iconImg.src = this.runeIcons[slotState.element];
+        iconImg.alt = slotState.corrupted ? `${slotState.element} (Crimson)` : slotState.element;
         slotEl.replaceChildren(iconImg);
       } else {
         slotEl.textContent = '?';
       }
     }
 
-    // Bottom ergonomic dock
+    // Embedded non-interactive companion/synergy chips inside `.kol-altar-bar` (ZERO extra horizontal row!)
+    if (this.altarCompanionWrapEl) {
+      const companions = snapshot.activeCompanions ?? [];
+      if (companions.length === 0 || isSilentEternal) {
+        this.altarCompanionWrapEl.hidden = true;
+        this.altarCompanionWrapEl.replaceChildren();
+      } else {
+        this.altarCompanionWrapEl.hidden = false;
+        const nodes: HTMLElement[] = [];
+        const divider = document.createElement('span');
+        divider.className = 'kol-altar-divider';
+        divider.textContent = '|';
+        nodes.push(divider);
+
+        for (const compId of companions) {
+          const def = CompanionSystem.getCompanionById(compId);
+          if (!def) continue;
+          const chip = document.createElement('span');
+          chip.className = 'kol-companion-chip';
+          chip.dataset.companion = compId;
+          chip.textContent = this.i18n.t(def.name);
+          nodes.push(chip);
+        }
+
+        if (snapshot.repairingCurrentActive) {
+          const syn = document.createElement('span');
+          syn.id = 'hud-synergy-badge';
+          syn.className = 'kol-synergy-chip';
+          syn.textContent = '⚡';
+          syn.setAttribute(
+            'aria-label',
+            this.i18n.t({ ar: 'توافق مجرى الإصلاح نشط', en: 'Repairing Current Synergy Active' })
+          );
+          nodes.push(syn);
+        }
+
+        this.altarCompanionWrapEl.replaceChildren(...nodes);
+      }
+    }
+
+    // Bottom ergonomic dock (shortened Elixir label `🧪 ×3` frees ~45px horizontally on 360x640!)
     if (this.elixirBtn) {
-      this.elixirBtn.textContent = `🧪 ${this.i18n.label('elixirBtn')} ×${v.elixirs}`;
+      this.elixirBtn.textContent = `🧪 ×${v.elixirs}`;
       this.elixirBtn.disabled = v.elixirs <= 0 || snapshot.isSilentRuin || isSilentEternal;
       this.elixirBtn.setAttribute(
         'aria-label',
@@ -437,25 +484,20 @@ export class HudOverlay {
 
     statsRow.append(movesPill, scorePill);
 
-    // Row 2: Goal + Low Mana Badge
+    // Row 2: Goal (lowMana badge overlays the Mana bar track below so goalRow never wraps!)
     const goalRow = document.createElement('div');
     goalRow.className = 'kol-goal-row';
     const goalText = document.createElement('span');
     goalText.id = 'hud-goal-text';
     goalText.className = 'kol-tabular';
-    const lowManaBadge = document.createElement('span');
-    lowManaBadge.id = 'hud-low-mana';
-    lowManaBadge.className = 'kol-low-mana-badge';
-    lowManaBadge.hidden = true;
-    goalRow.append(goalText, lowManaBadge);
+    goalRow.append(goalText);
     this.goalTextEl = goalText;
-    this.lowManaBadgeEl = lowManaBadge;
 
     // Row 3: Compact 3-column Vitals
     const vitalsGrid = document.createElement('div');
     vitalsGrid.className = 'kol-hud-vitals';
 
-    const buildVital = (fillClass: string) => {
+    const buildVital = (fillClass: string, withLowBadge = false) => {
       const cell = document.createElement('div');
       cell.className = 'kol-vital-cell';
       const head = document.createElement('div');
@@ -464,17 +506,28 @@ export class HudOverlay {
       const val = document.createElement('span');
       val.className = 'kol-tabular';
       head.append(label, val);
+      const trackWrap = document.createElement('div');
+      trackWrap.className = 'kol-vital-track-wrap';
       const track = document.createElement('div');
       track.className = 'kol-vital-track';
       const fill = document.createElement('div');
       fill.className = `kol-vital-fill ${fillClass}`;
       track.append(fill);
-      cell.append(head, track);
-      return { cell, label, val, fill };
+      trackWrap.append(track);
+      let badge: HTMLSpanElement | null = null;
+      if (withLowBadge) {
+        badge = document.createElement('span');
+        badge.id = 'hud-low-mana';
+        badge.className = 'kol-low-mana-badge';
+        badge.hidden = true;
+        trackWrap.append(badge);
+      }
+      cell.append(head, trackWrap);
+      return { cell, label, val, fill, badge };
     };
 
     const hp = buildVital('kol-fill-hp');
-    const mana = buildVital('kol-fill-mana');
+    const mana = buildVital('kol-fill-mana', true);
     const fatigue = buildVital('kol-fill-fatigue');
 
     this.hpLabelEl = hp.label;
@@ -483,6 +536,7 @@ export class HudOverlay {
     this.manaLabelEl = mana.label;
     this.manaValEl = mana.val;
     this.manaFillEl = mana.fill;
+    this.lowManaBadgeEl = mana.badge;
     this.fatigueLabelEl = fatigue.label;
     this.fatigueValEl = fatigue.val;
     this.fatigueFillEl = fatigue.fill;
@@ -518,8 +572,13 @@ export class HudOverlay {
     slot1.id = 'hud-altar-slot-1';
     slot1.className = 'kol-altar-slot';
     slot1.textContent = '?';
-    altarBar.append(slot0, star, slot1);
+    const companionWrap = document.createElement('div');
+    companionWrap.id = 'hud-companion-chips';
+    companionWrap.className = 'kol-altar-companions';
+    companionWrap.hidden = true;
+    altarBar.append(slot0, star, slot1, companionWrap);
     this.altarSlotEls = [slot0, slot1];
+    this.altarCompanionWrapEl = companionWrap;
 
     top.append(card, altarBar);
 
@@ -688,7 +747,8 @@ export class HudOverlay {
         return `[?] ${g.current}/${g.target}`;
       }
       if (g.goal.kind === 'collect_element' && g.goal.element) {
-        const name = this.i18n.t(ELEMENT_BY_ID[g.goal.element].name);
+        const normEl = normalizeElementId(g.goal.element);
+        const name = this.i18n.t(ELEMENT_BY_ID[normEl].name);
         return `${name} ${g.current}/${g.target}`;
       }
       if (g.goal.kind === 'clear_obstacle' && g.goal.obstacle && g.goal.obstacle !== 'none') {

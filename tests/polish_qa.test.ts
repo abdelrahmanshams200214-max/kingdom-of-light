@@ -57,7 +57,7 @@ describe('Milestone 7 — Production Hardening, Dev Gating & QA Audit', () => {
     expect(colloquialViolations).toEqual([]);
   });
 
-  it('persists and restores a complete advanced campaign state losslessly (28 stations, 16 spells, Mother Echo, curseTriggered)', () => {
+  it('persists and restores a complete advanced campaign state losslessly (28 stations, 21 spell families, Mother Echo, curseTriggered)', () => {
     const storage = new MemoryStorage();
     const saveSystem = new SaveSystem(storage);
     const now = 1_765_000_000_000;
@@ -118,7 +118,7 @@ describe('Milestone 7 — Production Hardening, Dev Gating & QA Audit', () => {
     expect(restored.settings).toEqual({ mutedSfx: false, mutedMusic: true, reducedMotion: true });
     expect(restored.vitals).toEqual(data.vitals);
     expect(restored.narrative).toEqual(data.narrative);
-    expect(Object.keys(restored.spellLog)).toHaveLength(16);
+    expect(Object.keys(restored.spellLog)).toHaveLength(21);
     expect(restored.spellLog[GRIMOIRE_RULES[0].ruleId].count).toBe(2);
   });
 });

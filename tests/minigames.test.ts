@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   analyzeChainCrossings,
   computeSocketPositions,
+  evaluateClinicPreservation,
   swapSocketEndpoints,
   type ChainEdge
 } from '../src/minigames/math/chainGeometry';
@@ -80,20 +81,21 @@ describe('digGrid (w2_mg1 DigPath)', () => {
 });
 
 describe('chainGeometry (w3_mg1 TangledChains)', () => {
-  it('counts 6 crossings in initial w3_mg1 state and 0 crossings after untangling via endpoint swaps', () => {
+  it('counts 6 crossings, tracks clinic role preservation within target, and allows winning even when moves exceed target', () => {
     const sockets = computeSocketPositions(8, 180, 340, 128);
     expect(sockets).toHaveLength(8);
 
     const initialChains: ChainEdge[] = [
-      { id: 'c1', startSocket: 0, endSocket: 4 },
-      { id: 'c2', startSocket: 1, endSocket: 5 },
-      { id: 'c3', startSocket: 2, endSocket: 6 },
-      { id: 'c4', startSocket: 3, endSocket: 7 }
+      { id: 'c1', startSocket: 0, endSocket: 4, role: 'clinic' },
+      { id: 'c2', startSocket: 1, endSocket: 5, role: 'reserve' },
+      { id: 'c3', startSocket: 2, endSocket: 6, role: 'reserve' },
+      { id: 'c4', startSocket: 3, endSocket: 7, role: 'reserve' }
     ];
 
     const initialAnalysis = analyzeChainCrossings(initialChains, sockets);
     expect(initialAnalysis.totalCrossings).toBe(6);
     expect(initialAnalysis.crossedChainIds.size).toBe(4);
+    expect(initialAnalysis.clinicCrossed).toBe(true);
 
     // Reject collapsing a chain onto itself (swapping 0 with 4 on c1)
     expect(swapSocketEndpoints(initialChains, 0, 4).swapped).toBe(false);
@@ -109,6 +111,25 @@ describe('chainGeometry (w3_mg1 TangledChains)', () => {
     const solvedAnalysis = analyzeChainCrossings(step2.chains, sockets);
     expect(solvedAnalysis.totalCrossings).toBe(0);
     expect(solvedAnalysis.crossedChainIds.size).toBe(0);
+    expect(solvedAnalysis.clinicCrossed).toBe(false);
+
+    // Within target (2 <= 8): clinic preserved!
+    const preserved = evaluateClinicPreservation(step2.chains, sockets, 2, 8);
+    expect(preserved).toEqual({
+      allUntangled: true,
+      clinicUntangled: true,
+      withinMoveTarget: true,
+      clinicPreserved: true
+    });
+
+    // Exceeding move target (11 > 8): STILL untangled (win proceeds to w3_choice!), ONLY clinicPreserved is false!
+    const overTarget = evaluateClinicPreservation(step2.chains, sockets, 11, 8);
+    expect(overTarget).toEqual({
+      allUntangled: true,
+      clinicUntangled: true,
+      withinMoveTarget: false,
+      clinicPreserved: false
+    });
   });
 });
 

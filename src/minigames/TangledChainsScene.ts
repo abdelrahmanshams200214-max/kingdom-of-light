@@ -1,9 +1,12 @@
 import Phaser from 'phaser';
+import { CompanionSystem } from '../core/world/CompanionSystem';
+import { WorldStateSystem } from '../core/world/WorldStateSystem';
 import type { LocalizedText } from '../types/gameTypes';
 import { BaseMiniGameScene } from './BaseMiniGameScene';
 import {
   analyzeChainCrossings,
   computeSocketPositions,
+  evaluateClinicPreservation,
   swapSocketEndpoints,
   type ChainEdge,
   type SocketPoint
@@ -22,6 +25,8 @@ export class TangledChainsScene extends BaseMiniGameScene {
   private sockets: SocketPoint[] = [];
   private chains: ChainEdge[] = [];
   private movesUsed = 0;
+  private effectiveMovesTarget = 8;
+  private clinicPreservedOnWin = false;
 
   private selectedSocket: number | null = null;
   private draggingFromSocket: number | null = null;
@@ -31,6 +36,7 @@ export class TangledChainsScene extends BaseMiniGameScene {
   private gfx?: Phaser.GameObjects.Graphics;
   private circleBackdrop?: Phaser.GameObjects.Image;
   private socketLabels: Phaser.GameObjects.Text[] = [];
+  private clinicBadgeText?: Phaser.GameObjects.Text;
   private chainKeyHandler: ((e: KeyboardEvent) => void) | null = null;
 
   constructor() {
@@ -56,13 +62,24 @@ export class TangledChainsScene extends BaseMiniGameScene {
       circleCenter: raw.circleCenter ?? { x: 180, y: 340 },
       circleRadius: raw.circleRadius ?? 128,
       chains: (raw.chains ?? [
-        { id: 'c1', startSocket: 0, endSocket: 4 },
-        { id: 'c2', startSocket: 1, endSocket: 5 },
-        { id: 'c3', startSocket: 2, endSocket: 6 },
-        { id: 'c4', startSocket: 3, endSocket: 7 }
+        { id: 'c1', startSocket: 0, endSocket: 4, role: 'clinic' },
+        { id: 'c2', startSocket: 1, endSocket: 5, role: 'reserve' },
+        { id: 'c3', startSocket: 2, endSocket: 6, role: 'reserve' },
+        { id: 'c4', startSocket: 3, endSocket: 7, role: 'reserve' }
       ]).map((c) => ({ ...c })),
       initialMovesTarget: raw.initialMovesTarget ?? 8
     };
+
+    // Ensure c1 carries clinic role if omitted in custom configs
+    if (this.params.chains.length > 0 && !this.params.chains.some((c) => c.role === 'clinic')) {
+      this.params.chains[0].role = 'clinic';
+    }
+
+    this.effectiveMovesTarget = CompanionSystem.getW3SoloFallbackMovesTarget(
+      this.params.initialMovesTarget,
+      this.services.saveData.worldState
+    );
+    this.clinicPreservedOnWin = false;
 
     this.sockets = computeSocketPositions(
       this.params.socketCount,
@@ -86,6 +103,19 @@ export class TangledChainsScene extends BaseMiniGameScene {
       .setDepth(1);
 
     this.gfx = this.add.graphics().setDepth(10);
+
+    // Distinct color-blind safe '+' badge rendered along the Astral clinic chain midpoint
+    this.clinicBadgeText = this.add
+      .text(this.params.circleCenter.x, this.params.circleCenter.y, '+', {
+        fontFamily: 'Cairo, sans-serif',
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: '#f0fdfa',
+        backgroundColor: '#0f766e',
+        padding: { x: 4, y: 0 }
+      })
+      .setOrigin(0.5)
+      .setDepth(15);
 
     // Crisp socket index badges (1..8) for keyboard & visual clarity
     for (const s of this.sockets) {
@@ -141,8 +171,19 @@ export class TangledChainsScene extends BaseMiniGameScene {
       if (analysis.totalCrossings === 0) {
         this.zeroCrossingTimerMs += dt * 1000;
         if (this.zeroCrossingTimerMs >= 300) {
-          this.circleBackdrop?.setTint(0xf59e0b).setAlpha(0.75);
+          const clinicEval = evaluateClinicPreservation(
+            this.chains,
+            this.sockets,
+            this.movesUsed,
+            this.effectiveMovesTarget
+          );
+          this.clinicPreservedOnWin = clinicEval.clinicPreserved;
+          if (this.clinicPreservedOnWin) {
+            WorldStateSystem.setFact(this.services.saveData.worldState, 'w3_mg1_clinic_preserved');
+          }
+          this.circleBackdrop?.setTint(this.clinicPreservedOnWin ? 0x14b8a6 : 0xf59e0b).setAlpha(0.75);
           this.services.audio.playFreezeChime();
+          // Exceeding moves target NEVER blocks winning or advancing naturally to w3_choice!
           this.triggerWin();
         }
       } else {
@@ -161,6 +202,8 @@ export class TangledChainsScene extends BaseMiniGameScene {
     }
     this.socketLabels.forEach((l) => l.destroy());
     this.socketLabels = [];
+    this.clinicBadgeText?.destroy();
+    this.clinicBadgeText = undefined;
   }
 
   private findSocketAt(x: number, y: number): number | null {
@@ -261,18 +304,27 @@ export class TangledChainsScene extends BaseMiniGameScene {
     g.lineStyle(3, analysis.totalCrossings === 0 ? 0xf59e0b : 0x475569, 0.85);
     g.strokeCircle(circleCenter.x, circleCenter.y, circleRadius);
 
-    // Draw chains (crossed = dashed crimson #DC2626, free = glowing solid gold #F59E0B)
+    // Draw chains: clinic (`role === 'clinic'`) uses unmistakable teal #14B8A6 + '+' badge (color-blind safe)
     for (const chain of this.chains) {
       const a = this.sockets[chain.startSocket];
       const b = this.sockets[chain.endSocket];
       if (!a || !b) continue;
 
       const isCrossed = analysis.crossedChainIds.has(chain.id);
+      const isClinic = chain.role === 'clinic';
+
+      if (isClinic && this.clinicBadgeText) {
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2;
+        this.clinicBadgeText.setPosition(mx, my);
+        this.clinicBadgeText.setBackgroundColor(isCrossed ? '#991b1b' : '#0f766e');
+      }
+
       if (isCrossed) {
-        // Dashed notched crimson line (color-blind safe distinct pattern!)
+        // Dashed notched crimson/teal-warning line (color-blind safe distinct pattern!)
         const dist = Math.hypot(b.x - a.x, b.y - a.y);
         const steps = Math.max(4, Math.floor(dist / 12));
-        g.lineStyle(4, 0xdc2626, 0.95);
+        g.lineStyle(isClinic ? 5 : 4, isClinic ? 0xf43f5e : 0xdc2626, 0.95);
         for (let i = 0; i < steps; i += 2) {
           const t0 = i / steps;
           const t1 = Math.min(1, (i + 1.2) / steps);
@@ -281,8 +333,21 @@ export class TangledChainsScene extends BaseMiniGameScene {
           g.lineTo(a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1);
           g.strokePath();
         }
+      } else if (isClinic) {
+        // Solid glowing teal #14B8A6 clinic line
+        g.lineStyle(8, 0x14b8a6, 0.3);
+        g.beginPath();
+        g.moveTo(a.x, a.y);
+        g.lineTo(b.x, b.y);
+        g.strokePath();
+
+        g.lineStyle(4, 0x14b8a6, 1);
+        g.beginPath();
+        g.moveTo(a.x, a.y);
+        g.lineTo(b.x, b.y);
+        g.strokePath();
       } else {
-        // Solid double-glowing golden chain
+        // Solid double-glowing golden reserve chain
         g.lineStyle(7, 0xf59e0b, 0.25);
         g.beginPath();
         g.moveTo(a.x, a.y);
@@ -321,9 +386,11 @@ export class TangledChainsScene extends BaseMiniGameScene {
 
   private updateCrossingStatus(): void {
     const analysis = analyzeChainCrossings(this.chains, this.sockets);
+    const clinicTagAr = analysis.clinicCrossed ? '⚠ +العيادة' : '✓ +العيادة';
+    const clinicTagEn = analysis.clinicCrossed ? '⚠ +Clinic' : '✓ +Clinic';
     this.setStatusPill({
-      ar: `التقاطعات: ${analysis.totalCrossings} • النقلات: ${this.movesUsed}`,
-      en: `Crossings: ${analysis.totalCrossings} • Moves: ${this.movesUsed}`
+      ar: `التقاطعات: ${analysis.totalCrossings} • النقلات: ${this.movesUsed}/${this.effectiveMovesTarget} • ${clinicTagAr}`,
+      en: `Crossings: ${analysis.totalCrossings} • Moves: ${this.movesUsed}/${this.effectiveMovesTarget} • ${clinicTagEn}`
     });
   }
 
@@ -335,8 +402,8 @@ export class TangledChainsScene extends BaseMiniGameScene {
     note.className = 'kol-choice-bridge';
     note.style.textAlign = 'center';
     note.textContent = this.services.i18n.t({
-      ar: 'اسحب أي حلقة فوق أخرى أو انقر حلقتين لتبديل طرفَي السلسلتين حتى تصبح التقاطعات 0',
-      en: 'Drag any socket onto another (or tap two sockets) to swap chain ends until Crossings = 0'
+      ar: `فكّي كل التقاطعات لحفظ خطّ العيادة (+) خلال ${this.effectiveMovesTarget} نقلات (وتتقدّمين إلى القرار حتى إن تجاوزتِ الهدف).`,
+      en: `Untangle all chains to preserve the clinic line (+) within ${this.effectiveMovesTarget} moves (you still advance if over target).`
     });
     slot.append(note);
   }

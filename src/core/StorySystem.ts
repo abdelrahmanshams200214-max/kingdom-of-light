@@ -1,15 +1,30 @@
 import { createDefaultNarrative, NARRATIVE_DEFAULTS } from '../config/balance';
 import type {
+  DecisionLedgerEntry,
   EndingId,
   NarrativeState,
   PortraitCrackLevel,
   PortraitKey,
   StoryChoiceOption
 } from '../types/gameTypes';
+import { DecisionLedger } from './world/DecisionLedger';
+
+export interface EndingEvaluationOptions {
+  /**
+   * True at the campaign ending gate (default `true` for EndingScene / final evaluation).
+   * Pass `false` during mid-campaign checks so low knowledge does not prematurely trigger rosy delusion.
+   */
+  atEndingGate?: boolean;
+  /** Explicit World 4 final choice ID (overrides ledger/chapterChoicesMade lookup). */
+  w4ChoiceId?: string | null;
+  chapterChoicesMade?: Readonly<Record<string, string>>;
+  decisionLedger?: readonly DecisionLedgerEntry[];
+}
 
 export interface ChoiceApplyResult {
   applied: boolean;
   changedFromPrevious: boolean;
+  blockedByLegacyRecord?: boolean;
   optionId: string;
   motherEcho: MotherEchoResult;
   isPermanentDeath: boolean;
@@ -125,25 +140,46 @@ export class StorySystem {
     return this.state.soul <= 0 || this.state.deaths >= 12;
   }
 
-  public evaluateEnding(overrideState?: NarrativeState): EndingId {
+  public evaluateEnding(
+    overrideState?: NarrativeState,
+    options: EndingEvaluationOptions = {}
+  ): EndingId {
     const s = overrideState ?? this.state;
+    const atEndingGate = options.atEndingGate ?? true;
+
+    let resolvedW4Choice: string | null = null;
+    if (options.w4ChoiceId !== undefined) {
+      resolvedW4Choice = options.w4ChoiceId;
+    } else if (options.decisionLedger && options.decisionLedger.length > 0) {
+      resolvedW4Choice = new DecisionLedger([...options.decisionLedger]).getChoiceId('w4_choice');
+    }
+    if (!resolvedW4Choice && options.chapterChoicesMade) {
+      resolvedW4Choice = options.chapterChoicesMade.w4_choice ?? null;
+    }
 
     // Priority 1: Silent Ruin (Permanent death after Mother's Echo or 12 collapses)
     if (s.soul <= 0 || s.deaths >= 12) {
       return 'ending_death_silent';
     }
 
-    // Priority 2: Cage of Rosy Illusions (Broken sanity or insufficient truth)
-    if (s.sanity <= 15 || s.knowledge < 60) {
+    // Priority 2: Cage of Rosy Illusions (Broken sanity at any time, or insufficient truth < 58 at ending gate)
+    if (s.sanity <= 15 || (atEndingGate && s.knowledge < 58)) {
       return 'ending_rosy_delusion';
     }
 
-    // Priority 3: Crown of Redress (High knowledge, intact sanity, justice/mercy path)
-    if (s.knowledge >= 75 && s.sanity >= 40 && s.mercyChoices >= s.leaveChoices) {
+    // Priority 3: Crown of Redress (Strictly requires knowledge >= 75, sanity >= 40,
+    // mercyChoices > leaveChoices, AND explicit choice_throne_justice — never crowns choice_free_departure!)
+    if (
+      atEndingGate &&
+      s.knowledge >= 75 &&
+      s.sanity >= 40 &&
+      s.mercyChoices > s.leaveChoices &&
+      resolvedW4Choice === 'choice_throne_justice'
+    ) {
       return 'ending_sovereign_redress';
     }
 
-    // Priority 4: Default Fallback (Free Departure — zero unmapped states)
+    // Priority 4: Default Fallback (Free Departure — zero unmapped survivor states)
     return 'ending_free_departure';
   }
 
@@ -195,7 +231,8 @@ export class StorySystem {
     option: StoryChoiceOption,
     choiceLevelId: string,
     chapterChoicesMade: Record<string, string>,
-    allOptions?: StoryChoiceOption[]
+    allOptions?: StoryChoiceOption[],
+    decisionLedger?: readonly DecisionLedgerEntry[]
   ): ChoiceApplyResult {
     const previousId = chapterChoicesMade[choiceLevelId];
     if (previousId === option.id) {
@@ -211,6 +248,26 @@ export class StorySystem {
         },
         isPermanentDeath: this.isPermanentDeath()
       };
+    }
+
+    // Guard against reversing migrated legacy records in Dev Lab (prevents phantom counter drift)
+    if (previousId && decisionLedger && decisionLedger.length > 0) {
+      const ledgerCheck = new DecisionLedger([...decisionLedger]).canReverseInDevLab(choiceLevelId);
+      if (!ledgerCheck.allowed) {
+        return {
+          applied: false,
+          changedFromPrevious: false,
+          blockedByLegacyRecord: true,
+          optionId: option.id,
+          motherEcho: {
+            triggered: false,
+            restoreSoul: 0,
+            restoreHp: 0,
+            shouldPurifyBloodTiles: false
+          },
+          isPermanentDeath: this.isPermanentDeath()
+        };
+      }
     }
 
     // If re-testing an alternate choice in Dev Lab, cleanly reverse the previous option's deltas first

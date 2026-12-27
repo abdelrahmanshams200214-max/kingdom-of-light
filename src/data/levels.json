@@ -142,7 +142,7 @@
     "element": "FLAME_TRIANGLE",
     "consecutiveMovesThreshold": 3,
     "hpDelta": -5,
-    "soulDelta": -4,
+    "soulDelta": 0,
     "fatigueSpike": 6
   },
   "uiLabels": {
@@ -239,7 +239,7 @@
     "maxMana": 100,
     "fatigue": 0,
     "maxFatigue": 100,
-    "fatiguePerMove": 0.85,
+    "fatiguePerMove": 0.62,
     "fatigueSpikeForbiddenSpell": 10,
     "fatigueSpikeLowManaMove": 8,
     "fatigueSpikeOnLoss": 12,
@@ -909,8 +909,8 @@
     {
       "worldId": 1,
       "name": {
-        "ar": "الحديقة الوردية",
-        "en": "The Rose Garden"
+        "ar": "الحديقة التي لا تذبل",
+        "en": "The Garden That Never Wilts"
       },
       "themeKey": "garden_innocence",
       "newObstacle": "none",
@@ -940,11 +940,11 @@
             "FROST_HEX",
             "FLAME_TRIANGLE"
           ],
-          "movesLimit": 25,
+          "movesLimit": 28,
           "goals": [
             {
               "kind": "score",
-              "target": 1200
+              "target": 1700
             }
           ],
           "obstacles": [],
@@ -964,12 +964,12 @@
             "FROST_HEX",
             "FLAME_TRIANGLE"
           ],
-          "movesLimit": 22,
+          "movesLimit": 28,
           "goals": [
             {
               "kind": "collect_element",
               "element": "SUN_CIRCLE",
-              "target": 16
+              "target": 22
             }
           ],
           "obstacles": [],
@@ -989,7 +989,7 @@
             "FROST_HEX",
             "FLAME_TRIANGLE"
           ],
-          "movesLimit": 22,
+          "movesLimit": 26,
           "hasQuestionBox": true,
           "questionBoxPos": {
             "row": 3,
@@ -1020,16 +1020,16 @@
             "FLAME_TRIANGLE",
             "SHADOW_CRESCENT"
           ],
-          "movesLimit": 18,
+          "movesLimit": 26,
           "goals": [
             {
               "kind": "collect_element",
               "element": "SHADOW_CRESCENT",
-              "target": 9
+              "target": 13
             },
             {
               "kind": "score",
-              "target": 1800
+              "target": 2600
             }
           ],
           "obstacles": [],
@@ -1049,15 +1049,15 @@
             "FROST_HEX",
             "FLAME_TRIANGLE"
           ],
-          "movesLimit": 22,
+          "movesLimit": 28,
           "goals": [
             {
               "kind": "score",
-              "target": 2400
+              "target": 3400
             }
           ],
           "obstacles": [],
-          "storyTriggerBefore": null,
+          "storyTriggerBefore": "w1_quiet_before_storm",
           "storyTriggerAfter": null,
           "knowledgeReward": 0
         },
@@ -1066,12 +1066,12 @@
           "type": "minigame",
           "miniGameType": "protect_draw",
           "storyIntroLine": {
-            "ar": "شرر الختم الأسود يندفع من الشرخ! ارسم قوس الطباشير الروني لحماية فانوس روحها!",
-            "en": "Black sparks erupt from the fissure! Draw a runic chalk arc to shield her spirit lantern!"
+            "ar": "شررُ الختمِ ينسلُّ من الشرخ نحو فانوس الروح! تقفُ الحارسة مَيس إلى جوار ليلى وتهتف: «ارسمي قوسَ الطباشير الآن... لا تتركي الفتحة مفتوحة!»",
+            "en": "Sparks slip from the fissure toward the spirit lantern! Warden Mays stands beside Layla and calls out: \"Draw the chalk arc now... do not leave the gap open!\""
           },
           "storyWinLine": {
-            "ar": "تراجع الشرر إلى سرداب مفتوح تحت الحديقة... لم تعد هناك عودة إلى الأمس.",
-            "en": "The sparks retreated into a crypt beneath the garden... there is no returning to yesterday."
+            "ar": "تلتقطُ مَيس أنفاسَها المرتجفة بجانب ليلى وتعترفُ بخفوت: «أتظنّين أنّ الحرّاسَ لا يخافون؟ نحن أيضاً نخافُ يا ليلى... لكننا نبقى قربَ من نحميه.»",
+            "en": "Mays catches her trembling breath beside Layla and confesses quietly: \"Do you think guards are never afraid? We are afraid too, Layla... yet we stay beside those we protect.\""
           },
           "knowledgeReward": 2,
           "params": {
@@ -1096,22 +1096,20 @@
             {
               "id": "w1_demand_truth",
               "label": {
-                "ar": "أمسك بيد أخي الثالث وأطالبه بالحقيقة كاملة",
-                "en": "Hold my third brother's hand and demand the whole truth"
+                "ar": "أريد أن أعرف الحقيقة.",
+                "en": "I want to know the truth."
               },
               "effect": {
-                "mercyChoices": 1,
                 "knowledge": 6
               }
             },
             {
               "id": "w1_hide_eyes",
               "label": {
-                "ar": "أخفي عينيّ عنه وأهرب نحو السرداب وحدي",
-                "en": "Hide my eyes from him and slip toward the crypt alone"
+                "ar": "سأنتظر... لستُ مستعدةً للمواجهة الآن.",
+                "en": "I will wait... I am not ready to face this yet."
               },
               "effect": {
-                "leaveChoices": 1,
                 "sanity": 5
               }
             }
@@ -1155,12 +1153,16 @@
             "BLOOD_SIGIL"
           ],
           "bloodSpawnWeight": 0.14,
-          "movesLimit": 24,
+          "movesLimit": 30,
           "goals": [
             {
               "kind": "clear_obstacle",
               "obstacle": "ice_1",
               "target": 8
+            },
+            {
+              "kind": "score",
+              "target": 2600
             }
           ],
           "obstacles": [
@@ -1221,12 +1223,16 @@
             "BLOOD_SIGIL"
           ],
           "bloodSpawnWeight": 0.15,
-          "movesLimit": 22,
+          "movesLimit": 29,
           "goals": [
             {
               "kind": "clear_obstacle",
               "obstacle": "ice_1",
               "target": 10
+            },
+            {
+              "kind": "score",
+              "target": 3000
             }
           ],
           "obstacles": [
@@ -1295,12 +1301,16 @@
             "BLOOD_SIGIL"
           ],
           "bloodSpawnWeight": 0.18,
-          "movesLimit": 20,
+          "movesLimit": 28,
           "goals": [
             {
               "kind": "clear_obstacle",
               "obstacle": "ice_2",
               "target": 6
+            },
+            {
+              "kind": "score",
+              "target": 3400
             }
           ],
           "obstacles": [
@@ -1353,7 +1363,7 @@
             "BLOOD_SIGIL"
           ],
           "bloodSpawnWeight": 0.22,
-          "movesLimit": 17,
+          "movesLimit": 26,
           "goals": [
             {
               "kind": "clear_obstacle",
@@ -1362,7 +1372,7 @@
             },
             {
               "kind": "score",
-              "target": 3200
+              "target": 4500
             }
           ],
           "obstacles": [
@@ -1420,11 +1430,11 @@
             "FROST_HEX",
             "FLAME_TRIANGLE"
           ],
-          "movesLimit": 23,
+          "movesLimit": 29,
           "goals": [
             {
               "kind": "score",
-              "target": 3600
+              "target": 5200
             }
           ],
           "obstacles": [
@@ -1567,12 +1577,16 @@
             "BLOOD_SIGIL"
           ],
           "bloodSpawnWeight": 0.16,
-          "movesLimit": 23,
+          "movesLimit": 32,
           "goals": [
             {
               "kind": "clear_obstacle",
               "obstacle": "lock",
               "target": 6
+            },
+            {
+              "kind": "score",
+              "target": 3200
             }
           ],
           "obstacles": [
@@ -1625,12 +1639,16 @@
             "BLOOD_SIGIL"
           ],
           "bloodSpawnWeight": 0.18,
-          "movesLimit": 21,
+          "movesLimit": 30,
           "goals": [
             {
               "kind": "clear_obstacle",
               "obstacle": "lock",
               "target": 8
+            },
+            {
+              "kind": "score",
+              "target": 3600
             }
           ],
           "obstacles": [
@@ -1691,7 +1709,7 @@
             "BLOOD_SIGIL"
           ],
           "bloodSpawnWeight": 0.2,
-          "movesLimit": 19,
+          "movesLimit": 30,
           "goals": [
             {
               "kind": "clear_obstacle",
@@ -1783,7 +1801,7 @@
             "BLOOD_SIGIL"
           ],
           "bloodSpawnWeight": 0.24,
-          "movesLimit": 17,
+          "movesLimit": 28,
           "goals": [
             {
               "kind": "clear_obstacle",
@@ -1872,11 +1890,11 @@
             "FROST_HEX",
             "FLAME_TRIANGLE"
           ],
-          "movesLimit": 23,
+          "movesLimit": 30,
           "goals": [
             {
               "kind": "score",
-              "target": 4200
+              "target": 6000
             }
           ],
           "obstacles": [],
@@ -1889,12 +1907,12 @@
           "type": "minigame",
           "miniGameType": "tangled_chains",
           "storyIntroLine": {
-            "ar": "بوابة السرداب الملكي موصدة بسلاسل رونية متقاطعة. انقل أطراف السلاسل إلى الحلقات الفارغة لفك كل تقاطع!",
-            "en": "The royal crypt gate is bound by crossed runic chains. Move chain ends to empty sockets until none cross!"
+            "ar": "سلاسلُ الأسوارِ الرونيّةُ تخنقُ خطَّ إمداد عيادة أسترال (+)؛ بدّلي أطرافَ السلاسل لفكِّ التقاطعات دون قطعٍ ودون إطفاء العيادة.",
+            "en": "The rampart chains choke Astral’s clinic feed (+); swap chain endpoints to clear every crossing without cutting power to the clinic."
           },
           "storyWinLine": {
-            "ar": "تحطمت أقفال الأخ الأكبر... وقال بصوت خافت: «إن كسرتِ الختم، فاحملي جوعهم على كتفيكِ.»",
-            "en": "Her eldest brother's locks shattered... he murmured: \"If you break the seal, carry their hunger upon your shoulders.\""
+            "ar": "انفكّتْ سلاسلُ الأسوارِ وعاد خطُّ العيادة للنبض تحت أنظار باسل الصارمة وعيونِ «أبناء الرماد» المنقسمين على الأسطح... وقاعة الخرائط تنتظرُ القرارَ الأصعب بين سولاريس وأسترال.",
+            "en": "The rampart chains unbound and the clinic line steadied beneath Basil’s austere watch and the divided eyes of the Children of Ash on the roofs... now the Map Hall waits with the hardest choice between Solaris and Astral."
           },
           "knowledgeReward": 4,
           "params": {
@@ -1908,22 +1926,26 @@
               {
                 "id": "c1",
                 "startSocket": 0,
-                "endSocket": 4
+                "endSocket": 4,
+                "role": "clinic"
               },
               {
                 "id": "c2",
                 "startSocket": 1,
-                "endSocket": 5
+                "endSocket": 5,
+                "role": "reserve"
               },
               {
                 "id": "c3",
                 "startSocket": 2,
-                "endSocket": 6
+                "endSocket": 6,
+                "role": "reserve"
               },
               {
                 "id": "c4",
                 "startSocket": 3,
-                "endSocket": 7
+                "endSocket": 7,
+                "role": "reserve"
               }
             ],
             "initialMovesTarget": 8
@@ -1932,30 +1954,80 @@
         {
           "id": "w3_choice",
           "type": "story_choice",
-          "storyTriggerBefore": "w3_wounded_guard",
+          "storyTriggerBefore": "w3_map_hall",
           "choices": [
             {
-              "id": "w3_heal_guard",
+              "id": "accept_as_is",
               "label": {
-                "ar": "أطهّر جرح الحارس المصاب بنور روحي قبل النزول",
-                "en": "Cleanse the wounded guard with my own light before descending"
+                "ar": "إبقاء المرسوم كما هو: حمايةُ مرافق سولاريس مقابل استمرار استنزاف أسترال.",
+                "en": "Keep the decree as-is: protect Solaris facilities at Astral's ongoing drain."
+              },
+              "tradeoffHint": {
+                "ar": "الكلفة: تصاعد الاحتقان في أسترال دون مراجعة أو مساءلة.",
+                "en": "Trade-off: rising unrest in Astral with no review or oversight."
               },
               "effect": {
-                "mercyChoices": 1,
-                "soul": -4,
-                "sanity": 5,
-                "knowledge": 4
+                "knowledge": 2
               }
             },
             {
-              "id": "w3_pass_silently",
+              "id": "reject_immediately",
               "label": {
-                "ar": "أعبر بصمت؛ كل من في القلعة اختار مكانه",
-                "en": "Pass in silence; everyone in this fortress chose their place"
+                "ar": "إيقاف السحب فوراً: رفعُ العبء عن أسترال مع خطر انقطاع خدماتٍ حيوية في سولاريس.",
+                "en": "Halt the drain now: relieve Astral while risking vital service outages in Solaris."
+              },
+              "tradeoffHint": {
+                "ar": "الكلفة: انقطاعٌ مفاجئ في مرافق سولاريس وتكلفة قاسية على المدنيين.",
+                "en": "Trade-off: abrupt outages in Solaris services and real harm to civilians."
               },
               "effect": {
-                "leaveChoices": 1,
+                "knowledge": 3
+              }
+            },
+            {
+              "id": "accept_with_safeguards",
+              "label": {
+                "ar": "قبولٌ مؤقّتٌ مشروط بمراجعة علنية وضمانات علاجية (بموجب سجل الطاقة).",
+                "en": "Conditional temporary term with public review and medical safeguards (using verified ledger)."
+              },
+              "availability": {
+                "type": "FACT_PRESENT",
+                "factId": "energy_ledger_verified"
+              },
+              "lockedReason": {
+                "ar": "مغلق — أتمّي المرحلة w3_l2 لتوثيق سجل الطاقة في أسترال أولاً.",
+                "en": "Locked — complete stage w3_l2 to verify Astral's energy ledger first."
+              },
+              "tradeoffHint": {
+                "ar": "مراجعة عند +3 محطات وانتهاء عند +6 بلا تجديد تلقائي.",
+                "en": "Public review at +3 ticks and automatic sunset at +6 (no auto-renew)."
+              },
+              "effect": {
+                "mercyChoices": 1,
                 "knowledge": 5
+              }
+            },
+            {
+              "id": "prepare_alternative_first",
+              "label": {
+                "ar": "بناء عقدة محلية بديلة وتقنينٌ مشترك (أسهل مع سلمى وسِراج، وأشقّ دونهما).",
+                "en": "Build a local alternative node with shared rationing (easier with Salma & Siraj, harder solo)."
+              },
+              "availability": {
+                "type": "FACT_PRESENT",
+                "factId": "energy_ledger_verified"
+              },
+              "lockedReason": {
+                "ar": "مغلق — أتمّي المرحلة w3_l2 لتوثيق سجل الطاقة في أسترال أولاً.",
+                "en": "Locked — complete stage w3_l2 to verify Astral's energy ledger first."
+              },
+              "tradeoffHint": {
+                "ar": "الكلفة: تقنين مشترك مؤقت (+6 إرهاق إضافي إن غاب سلمى أو سِراج).",
+                "en": "Trade-off: temporary shared rationing (+6 extra fatigue if Salma or Siraj is absent)."
+              },
+              "effect": {
+                "mercyChoices": 1,
+                "knowledge": 6
               }
             }
           ]
@@ -1999,12 +2071,16 @@
             "BLOOD_SIGIL"
           ],
           "bloodSpawnWeight": 0.18,
-          "movesLimit": 23,
+          "movesLimit": 34,
           "goals": [
             {
               "kind": "clear_obstacle",
               "obstacle": "sand",
               "target": 10
+            },
+            {
+              "kind": "score",
+              "target": 3800
             }
           ],
           "obstacles": [
@@ -2073,12 +2149,16 @@
             "BLOOD_SIGIL"
           ],
           "bloodSpawnWeight": 0.18,
-          "movesLimit": 21,
+          "movesLimit": 32,
           "goals": [
             {
               "kind": "clear_obstacle",
               "obstacle": "sand",
               "target": 12
+            },
+            {
+              "kind": "score",
+              "target": 4200
             }
           ],
           "obstacles": [
@@ -2155,7 +2235,7 @@
             "BLOOD_SIGIL"
           ],
           "bloodSpawnWeight": 0.22,
-          "movesLimit": 19,
+          "movesLimit": 30,
           "goals": [
             {
               "kind": "clear_obstacle",
@@ -2255,7 +2335,7 @@
             "BLOOD_SIGIL"
           ],
           "bloodSpawnWeight": 0.25,
-          "movesLimit": 17,
+          "movesLimit": 29,
           "goals": [
             {
               "kind": "clear_obstacle",
@@ -2379,11 +2459,11 @@
             "FLAME_TRIANGLE",
             "SHADOW_CRESCENT"
           ],
-          "movesLimit": 24,
+          "movesLimit": 32,
           "goals": [
             {
               "kind": "score",
-              "target": 5000
+              "target": 7200
             }
           ],
           "obstacles": [
@@ -2474,232 +2554,410 @@
   "storyDialogues": {
     "w1_intro_garden": {
       "speaker": {
-        "ar": "الأميرة (12 عاماً)",
-        "en": "The Princess (12)"
+        "ar": "الأميرة ليلى (12 عاماً)",
+        "en": "Princess Layla (12)"
       },
       "portrait": "naive_happy",
       "lines": [
         {
-          "ar": "فراشة ذهبية خلف السياج المكسور؟ إخوتي يقولون لا شيء هنا... لكنهم يبالغون دائماً!",
-          "en": "A golden butterfly beyond the broken fence? My brothers claim nothing is here... yet they always exaggerate!"
+          "ar": "انظري يا مَيس! كلّ أوراق الحديقة تدورُ مع ماء النافورة إلّا هذه الورقة الصغيرة... كأنّها تصغي لشيءٍ تحت الماء!",
+          "en": "Look, Mays! Every leaf in the garden spins with the fountain except this little one... as if it were listening to something beneath the water!"
         },
         {
-          "ar": "انظر! كلما جمعتُ هذه النقوش المضيئة معاً تتنفّس الحديقة بألوان جديدة!",
-          "en": "Look! Whenever I gather these glowing shapes, the garden breathes in new colors!"
+          "ar": "تبتسمُ الحارسة مَيس بدفءٍ: «هيّئي نقوشَ الصباح يا ليلى... الحديقةُ كلّها تتنفّسُ حين تلعبين هنا.»",
+          "en": "Warden Mays smiles warmly: \"Gather the morning runes, Layla... the whole garden breathes whenever you play here.\""
         }
       ]
     },
     "w1_brother3_gate": {
       "speaker": {
-        "ar": "الأخ الثالث (22 عاماً)",
-        "en": "Third Brother (22)"
+        "ar": "الحارسة مَيس",
+        "en": "Warden Mays"
       },
       "portrait": "naive_happy",
       "lines": [
         {
-          "ar": "تبقين هنا وحدكِ دائماً... استمتعي بألوانكِ يا صغيرتي، ولا تقتربي من الحجر الداكن وسط الساحة.",
-          "en": "Always wandering here alone... enjoy your colors, little sister, and stay away from the dark stone at the center."
+          "ar": "انطفأ نقشٌ على حافةِ المذبحِ لنصفِ ثانية... ثمّ عبرتْ فراشةٌ ذهبيّةٌ نحو الممرّ الشرقيّ والبابِ المختومِ من الداخل.",
+          "en": "A glyph on the altar's rim went dark for half a second... then a golden butterfly drifted toward the eastern passage and the inward-sealed door."
+        },
+        {
+          "ar": "تقولُ مَيس بصدقٍ هادئ وهي تقفُ قرب ليلى: «ليس كلُّ من يحرسُ باباً يعرفُ ما وراءه... لكنِ ابقي قريبةً منّي يا ليلى.»",
+          "en": "Mays speaks with quiet honesty beside Layla: \"Not everyone who guards a door knows what lies behind it... just stay close to me, Layla.\""
+        },
+        {
+          "ar": "عند حوضِ الماء، يرتدُّ الموجُ لحظةً إلى الخلف... وتلمحُ ليلى انعكاسَ الفراشةِ الصامتِ خلفَ الختمِ في الماء.",
+          "en": "At the water basin, the ripple pulls backward for a heartbeat... and Layla glimpses the butterfly's silent reflection behind the seal in the water."
         }
       ]
     },
     "w1_question_box_appear": {
       "speaker": {
-        "ar": "الأميرة",
-        "en": "The Princess"
+        "ar": "الأميرة ليلى",
+        "en": "Princess Layla"
       },
       "portrait": "naive_happy",
       "lines": [
         {
-          "ar": "حجر أسود عليه علامة استفهام؟ ربما خبّأ لي أخي هدية... لحظة، لماذا سقطت الفراشة رماداً فوقه؟!",
-          "en": "A black stone bearing a question mark? Perhaps a hidden gift... wait, why did the butterfly fall to ash upon it?!"
+          "ar": "حطّتِ الفراشةُ الذهبيّةُ فوق حجرٍ داكنٍ عليه علامةُ استفهامٍ وسط البلاط... وسكنَ الهواءُ من حوله فجأةً.",
+          "en": "The golden butterfly settled upon a dark stone marked with a question mark at the center of the flagstones... and the air around it fell still."
+        },
+        {
+          "ar": "تخطو مَيس نصفَ خطوةٍ ثم تتجمّد: «ليلى... البلاطُ تحت هذا الحجر ليس بارداً كباقي الرخام.»",
+          "en": "Mays takes half a step and halts: \"Layla... the flagstone beneath that marker is not cold like the rest of the marble.\""
         }
       ]
     },
     "w1_curse_explosion": {
       "speaker": {
-        "ar": "همس من تحت البلاط",
+        "ar": "همسٌ من تحت البلاط",
         "en": "Whisper Beneath the Stone"
       },
       "portrait": "cursed_shock",
       "isWhisper": true,
       "lines": [
         {
-          "ar": "أخيراً... انفتحت عينٌ واحدة داخل القصر. لا تتركي نورهم الزائف يبتلعكِ كما ابتلعني يا ابنتي.",
-          "en": "At last... one pair of eyes has opened inside the palace. Do not let their false light swallow you as it swallowed me, my daughter."
+          "ar": "أخيراً... التفتتْ عينٌ واحدة. لا تصدّقي ما يلمعُ فوق الحجر... تفقّدي إلى أين ينحدر.",
+          "en": "At last... one eye has looked down. Do not trust what gleams above the stone... trace where it sinks."
         }
       ]
     },
     "w1_after_curse_board": {
       "speaker": {
-        "ar": "الأميرة",
-        "en": "The Princess"
+        "ar": "الأميرة ليلى",
+        "en": "Princess Layla"
       },
       "portrait": "cursed_shock",
       "lines": [
         {
-          "ar": "الزهور الوردية كانت رماداً؟! وهذه الساحة... ليست حديقة، إنها دائرة ختم محفورة في الحجر!",
-          "en": "The pink blossoms were ash?! And this courtyard... is no garden, it is a seal circle carved into stone!"
+          "ar": "لم تكنِ البتلاتُ الورديّةُ ورداً... والظّلُّ الذي ظهر بين النقوش لا يؤذيني، بل يكشفُ ما كان مخفيّاً تحت الرخام.",
+          "en": "The pink petals were never blossoms... and the Shadow appearing among the runes does not harm me—it reveals what lay hidden beneath the marble."
+        },
+        {
+          "ar": "تقفُ ليلى أمام النوافذِ الموصدة: «انظري يا مَيس... الأقفالُ وُضعتْ على نوافذَ لا تطلُّ على شيءٍ في الخارج! هذا الختمُ يمنعُ شيئاً من الخروج.»",
+          "en": "Layla stops before the bolted panes: \"Look, Mays... the locks were placed on windows that open onto nothing outside! This seal keeps something from getting out.\""
+        }
+      ]
+    },
+    "w1_quiet_before_storm": {
+      "speaker": {
+        "ar": "الأميرة ليلى",
+        "en": "Princess Layla"
+      },
+      "portrait": "weary_cracked",
+      "lines": [
+        {
+          "ar": "هدأتِ الحديقةُ أكثرَ ممّا ينبغي... كلُّ الحرّاسِ يبتسمون بانتظامٍ غريب، بينما يتجمّعُ الرمادُ بصمتٍ قرب الممرّ الشرقيّ.",
+          "en": "The garden has grown far too quiet... every guard smiles with strange precision, while ash gathers silently beside the eastern passage."
+        },
+        {
+          "ar": "لا عاصفةَ بعد... مجرّدُ هدوءٍ موحشٍ، وخفقةِ قلبٍ خافتةٍ ترتفعُ من تحت الحجر.",
+          "en": "No storm yet... only an eerie stillness, and a faint heartbeat rising from beneath the stone."
         }
       ]
     },
     "w1_brother3_panic": {
       "speaker": {
-        "ar": "الأخ الثالث",
-        "en": "Third Brother"
+        "ar": "الأمير كِنان (22 عاماً)",
+        "en": "Prince Kinan (22)"
       },
       "portrait": "weary_cracked",
       "lines": [
         {
-          "ar": "لمستِ الحجر الأوسط، أليس كذلك؟! أرجوكِ تظاهري بأنكِ لم تري شيئاً قبل أن يعلم أخونا الأكبر!",
-          "en": "You touched the center stone, didn't you?! Please pretend you saw nothing before our eldest brother finds out!"
+          "ar": "يلتقي بها الأمير كِنان بعيداً عن الحرس، قلقاً وحنوناً. وحين تسأله إن كان يتذكّرُ كلَّ شيءٍ عن هذا المكان، يُجيب بكلمةٍ واحدة: «لا.»",
+          "en": "Prince Kinan meets her away from the guards, anxious yet gentle. When she asks whether he remembers everything about this place, he answers with a single word: \"No.\""
+        },
+        {
+          "ar": "يهمسُ كِنان: «ابدئي بالسؤال: إلى أين يذهبُ الضوء؟ لا من أين يأتي. ومن يقولُ لكِ إنه يعرفُ كلَّ شيء... اسأليه عمّن سمحَ له بمعرفته.»",
+          "en": "Kinan whispers: \"Start by asking: where does the light go? Not where it comes from. And whoever tells you they know everything... ask who permitted them to know it.\""
+        },
+        {
+          "ar": "«تذكّري ما رأيتِه يا ليلى... قبل أن يُخبِرَكِ أحدٌ بما رأيتِه.»",
+          "en": "\"Remember what you saw, Layla... before anyone tells you what you saw.\""
         }
       ]
     },
     "w2_blood_temptation": {
       "speaker": {
-        "ar": "الأميرة",
-        "en": "The Princess"
+        "ar": "دار السجل — أروقة الصمت",
+        "en": "Archive House — Halls of Silence"
       },
       "portrait": "weary_cracked",
       "lines": [
         {
-          "ar": "هذه النقوش القرمزية تنبض بقوة مرعبة... تكسر الجليد فوراً، لكن كل لمسة منها تسرق شيئاً من دفء صدري.",
-          "en": "These crimson sigils pulse with dreadful power... they shatter ice at once, yet each touch steals warmth from my chest."
+          "speaker": {
+            "ar": "الأميرة ليلى (12 عاماً)",
+            "en": "Princess Layla (12)"
+          },
+          "ar": "هذه النقوشُ القرمزيّةُ تنبضُ بقوّةٍ مرعبةٍ وتكسرُ الجليدَ فوراً... لكنّ كلَّ لمسةٍ منها تسرقُ شيئاً من دفءِ صدري.",
+          "en": "These crimson overloads pulse with dreadful power and shatter the ice at once... yet every touch steals warmth from my chest."
+        },
+        {
+          "speaker": {
+            "ar": "الحارسة مَيس",
+            "en": "Warden Mays"
+          },
+          "ar": "وعلى خرائط دار السجل هنا، سُطِّرتْ أسماءُ «سولاريس» و«أسترال» باللسانِ الإمبراطوريّ القديم لتميّز سلطةَ القصر عن أسماءِ البيوتِ اليوميّة.",
+          "en": "On the Archive House maps here, the names \"Solaris\" and \"Astral\" were written in the Old Imperial Tongue to set palace authority apart from ordinary homes."
+        },
+        {
+          "speaker": {
+            "ar": "رائد (حارس سابق)",
+            "en": "Raed (Former Guard)"
+          },
+          "ar": "لا تزالين ترتدين شعارَ حرس الفجر يا مَيس؟ تركتُ السورَ حين أدركتُ أنّ القوّةَ وحدها لا تمنحُ شرعيّةً... وأنتِ بقيتِ داخلَ الأسوار.",
+          "en": "Still wearing the Dawn Guard crest, Mays? I left the walls when I learned force alone never grants legitimacy... while you stayed inside them."
+        },
+        {
+          "speaker": {
+            "ar": "الحارسة مَيس",
+            "en": "Warden Mays"
+          },
+          "ar": "بقيتُ يا رائد كي لا تمشيَ ليلى في هذه الأروقةِ وحدها... فليس كلُّ من بقي خلفَ البابِ شريكاً في إغلاقه.",
+          "en": "I stayed, Raed, so Layla would not walk these halls alone... not everyone who stays behind a door helped lock it."
         }
       ]
     },
     "w2_brother2_encounter": {
       "speaker": {
-        "ar": "الأخ الثاني (وزير الأرشيف)",
-        "en": "Second Brother (Archivist)"
+        "ar": "الأمير نَديم وإياس — دار السجل",
+        "en": "Prince Nadim & Iyas — Archive House"
       },
       "portrait": "weary_cracked",
       "lines": [
         {
-          "ar": "صنعتُ لكِ الحديقة الوردية وأحرقتُ نصف السجلات لأحميكِ. في هذه المملكة، الجهل هو آخر أشكال الرحمة.",
-          "en": "I built the rose garden and burned half the ledgers to shield you. In this realm, ignorance is the last form of mercy."
+          "speaker": {
+            "ar": "الأمير نَديم (28 عاماً)",
+            "en": "Prince Nadim (28)"
+          },
+          "ar": "لا أُخفي ذنبي عنكِ يا ليلى: في شبابي شاركتُ في صياغةِ خدعةِ الحديقة الورديّة وأمرتُ بإتلافِ نصفِ السجلاتِ خوفاً عليكِ ومن انفجار سولاريس... واليوم أحاولُ تقييدَ القصرِ بالقانون والضماناتِ من الداخل.",
+          "en": "I will not hide my guilt from you, Layla: in my youth I helped craft the rose-garden illusion and ordered half the ledgers burned to shield you and keep Solaris from erupting... today I try to bind the palace with law and safeguards from within."
+        },
+        {
+          "speaker": {
+            "ar": "إياس (أمين الأرشيف)",
+            "en": "Iyas (Archivist)"
+          },
+          "ar": "وأنا من عملَ تحت إمرتِه حين أمرَ بالإحراق... فخبّأتُ خلسةً ما قدرتُ على إنقاذه من الصفحات. بيني وبين الأمير نَديم ثقةٌ هشّةٌ وذنبٌ مشترك؛ الوثيقةُ ليست الحقيقةَ كلَّها، لكنّها أثرٌ لا يُمحى.",
+          "en": "And I served under his command when he ordered the burning... so I secretly saved what pages I could from the fire. Between Prince Nadim and me lies fragile trust and shared guilt; a document is not the whole truth, yet it is a trace that cannot be erased."
         }
       ]
     },
     "w2_mother_record_hint": {
       "speaker": {
-        "ar": "مخطوطة ممزقة",
-        "en": "Torn Parchment"
+        "ar": "مخطوطتان متعارضتان — دار السجل",
+        "en": "Conflicting Folios — Archive House"
       },
       "portrait": "cursed_shock",
       "lines": [
         {
-          "ar": "«في الليلة الرابعة عشرة، نزلت الملكة إلى السرداب طوعاً... ومنذ تلك الليلة استقر نور القصر.»",
-          "en": "\"On the fourteenth night, the Queen walked into the crypt willingly... and since that night the palace light has never flickered.\""
+          "speaker": {
+            "ar": "إياس (أمين الأرشيف)",
+            "en": "Iyas (Archivist)"
+          },
+          "ar": "انظري يا أميرة إلى التناقض بين الورقتَين: السجلُّ الرسميُّ يذكرُ أنّ الملكةَ أروى غادرتِ البلاطَ في الليلة الرابعة عشرة بلا أثر... بينما تُشيرُ الورقةُ التي أنقذتُها من الرماد إلى أنّ ختمَ السردابِ استقرَّ في الساعةِ نفسها التي اختفتْ فيها.",
+          "en": "Look at the contradiction between these two sheets, Princess: the official ledger states Queen Arwa left court on the fourteenth night without a trace... while the folio I rescued from the ash notes that the crypt seal stabilized the very hour she vanished."
+        },
+        {
+          "speaker": {
+            "ar": "الأميرة ليلى (12 عاماً)",
+            "en": "Princess Layla (12)"
+          },
+          "ar": "أُجبرتْ على الرحيل أم نزلتْ بنفسها؟ الصفحاتُ البيضاءُ هنا تصرخُ أكثرَ ممّا تقوله الكلمات... لن أعرفَ اليقينَ قبل أن أصلَ إلى قلبِ القصر.",
+          "en": "Was she forced away, or did she go down herself? The blank bleached pages here scream louder than ink... I will not know for certain until I reach the heart of the palace."
         }
       ]
     },
     "w2_archive_ledger": {
       "speaker": {
-        "ar": "الأميرة",
-        "en": "The Princess"
+        "ar": "الأميرة ليلى — دفتر الأسماء",
+        "en": "Princess Layla — The Ledger of Names"
       },
       "portrait": "weary_cracked",
       "lines": [
         {
-          "ar": "هذا الدفتر يحمل أسماء حراس الغابة الذين بُني القصر فوق أرواحهم... ماذا أفعل به؟",
-          "en": "This ledger holds the names of the forest wardens buried beneath our walls... what should I do with it?"
+          "ar": "في هذا الدفترِ الذي أنقذه إياسُ وارتجفتْ يدا نَديم فوقه، سُجِّلتْ أسماءُ حراسِ الغابةِ وعائلاتِ الأطرافِ تحت عنوان «إجراءاتٍ مؤقّتة»... هل أحفظُ أسماءَهم على الملأ أم أطوي الصفحاتِ المحترقة؟",
+          "en": "In this ledger Iyas saved and Nadim’s hands trembled over, the names of the forest wardens and outer-ward families were buried under \"temporary measures\"... do I memorize their names openly, or close the burned pages?"
         }
       ]
     },
     "w3_brother1_walls": {
       "speaker": {
-        "ar": "الأخ الأول (ولي العهد)",
-        "en": "Eldest Brother (Crown Prince)"
+        "ar": "الأمير باسل (ولي العهد — 34 عاماً)",
+        "en": "Prince Basil (Crown Prince — 34)"
       },
       "portrait": "weary_cracked",
       "lines": [
         {
-          "ar": "تنظرين إليّ كوحش لأنكِ في الثانية عشرة. خارج هذه الأسوار شتاء ومجاعة لا يوقفهما إلا هذا الختم.",
-          "en": "You see a monster because you are twelve. Beyond these ramparts wait winter and famine that only this seal holds back."
+          "ar": "لا تظنّي أنني أستلذُّ بالألم يا ليلى؛ لو كان ثمّةَ طريقٌ نظيفٌ يحمي سولاريسَ من عودةِ عصرِ المجاعة لاخترتُه بلا تردّد.",
+          "en": "Do not think I take pleasure in pain, Layla; if a clean road existed to shield Solaris from a second famine, I would walk it without hesitation."
+        },
+        {
+          "ar": "أنا ضابطُ نظامٍ أرى الكلفةَ حساباً قاسياً لا مهربَ منه: إن سقطَ هذا السورُ أو ضعفَ الختم، فلن ترحمَ العاصفةُ الأطفالَ داخلَ سولاريس ولا خارجها.",
+          "en": "I am an officer of order who faces the toll as unforgiving arithmetic: if this rampart falls or the seal falters, the storm will spare no child inside Solaris or beyond it."
         }
       ]
     },
     "w3_brother1_reason": {
       "speaker": {
-        "ar": "الأخ الأول",
-        "en": "Eldest Brother"
+        "ar": "الأمير باسل (ولي العهد)",
+        "en": "Prince Basil (Crown Prince)"
       },
       "portrait": "weary_cracked",
       "lines": [
         {
-          "ar": "نرفع شعار الصلاح والصفاء والعدل... لكن حين تدخل إمبراطوريتنا مملكةً أخرى نُجبَر على الإيذاء والقتل والسبي وتدمير البيوت.",
-          "en": "We carry banners of virtue, purity, and justice... yet whenever our empire enters another realm, necessity forces harm, killing, captives, and ruin."
+          "ar": "نرفعُ شعارَ الصلاحِ والصفاءِ والعدل... لكن حين تفرضُ الضرورةُ حملاتِ «التأمين» و«التهدئة» خارج الأسوار، تنتهي بأوامرَ قاسيةٍ من إيذاءٍ وقتلٍ وسَبيٍ وهدمِ بيوتٍ نُسمّيها في الدواوين حفظاً للنظام.",
+          "en": "We carry banners of virtue, purity, and justice... yet when necessity compels campaigns of \"securing\" and \"pacifying\" beyond the walls, they end in grim orders of harm, killing, captives, and ruined homes called order in our ledgers."
         },
         {
-          "ar": "لو أرخيتُ قبضتي ليلةً واحدة، لانقلب كل ذلك علينا نحن.",
-          "en": "If I loosened my grip for a single night, all of it would turn back upon us."
+          "ar": "وحتى من يقاوموننا — «أبناء الرماد» — انقسموا على أنفسهم يا ليلى: فريقٌ منهم يحمي المدنيّين ويبحثُ عن بديلٍ عادل، وفريقٌ متشدّدٌ يقبلُ بتفجيرِ الشبكةِ والتضحيةِ بالأبرياءِ لكسرِ هيبةِ سولاريس. لو أرخيتُ قبضتي ليلةً واحدةً، فمن يضمنُ من ينجو؟",
+          "en": "Even those who oppose us—the \"Children of Ash\"—have split against themselves, Layla: one faction shields civilians and seeks fair alternatives, while a radical faction accepts wrecking the grid and sacrificing innocents to shatter Solaris’s prestige. If I loosen my grip for one night, who guarantees who survives?"
+        }
+      ]
+    },
+    "w3_map_hall": {
+      "speaker": {
+        "ar": "قاعة الخرائط — سولاريس وأسترال",
+        "en": "Map Hall — Solaris & Astral"
+      },
+      "portrait": "weary_cracked",
+      "lines": [
+        {
+          "speaker": {
+            "ar": "الملك تَيم",
+            "en": "King Taym"
+          },
+          "ar": "انظري إلى المائدةِ يا ليلى: سولاريسُ المضيئةُ في القلب، وأسترالُ المعتمةُ على الطرف. كفاءةُ قلبِ النور تنخفض، ومرسومُ الطوارئ هو وحده ما يمنعُ المجاعةَ الثانية.",
+          "en": "Look upon the table, Layla: lit Solaris at the center, darkened Astral at the rim. The Heart of Light is waning, and the emergency decree alone holds back a second famine."
+        },
+        {
+          "speaker": {
+            "ar": "الأمير باسل (ولي العهد)",
+            "en": "Prince Basil (Crown Prince)"
+          },
+          "ar": "لا نحبّ القسوةَ يا ليلى. حين ندخلُ بلداً خارج الأسوار لتأمين عقدةٍ أو إخضاع ثغرة، يُجبِرنا البقاءُ على ما نُسمّيه في البلاط «إجراءاتِ ضرورة» — وفي البيوت المهدّمة يُسمّى قتلاً وسَبياً وتدميراً. إن لم يُدفَع ذلك الثمنُ هناك، قُدِّمَ هنا في سولاريس.",
+          "en": "We do not love cruelty, Layla. When we enter lands beyond the walls to secure a node or quell a breach, survival forces what the court calls \"measures of necessity\"—and what ruined homes call killing, captives, and destruction. If that toll is not paid there, it falls here in Solaris."
+        },
+        {
+          "speaker": {
+            "ar": "الأمير نَديم (وزير الأرشيف)",
+            "en": "Prince Nadim (Archivist)"
+          },
+          "ar": "إن لم نربطِ الاستثناءَ بموعدِ مراجعةٍ علنيّةٍ ونهايةٍ محتمةٍ بلا تجديدٍ تلقائيّ، فسيتحوّلُ كسابقيه إلى ظلمٍ دائمٍ نُخفي دفاتره.",
+          "en": "Unless an exception is bound to a public review date and an automatic sunset with no renewal, it will harden like the others into permanent injustice whose ledgers we hide."
+        },
+        {
+          "speaker": {
+            "ar": "الأمير كِنان",
+            "en": "Prince Kinan"
+          },
+          "ar": "ثلاثون عاماً من «الإجراءات المؤقّتة» يا باسل! لا أملكُ كلّ الأجوبة، لكني أرفضُ إخفاءَ السؤال أو إقناعَ القرى بأنّ وجعها مجردُ هامشٍ في الحساب.",
+          "en": "Thirty years of \"temporary measures,\" Basil! I do not hold every answer, yet I refuse to hide the question or tell the villages their pain is merely a ledger margin."
+        },
+        {
+          "speaker": {
+            "ar": "هالة (ممثلة أسترال)",
+            "en": "Hala (Astral Representative)"
+          },
+          "ar": "ومن سيختارُ من يتحمّلُ النقصَ خلال هذه المدة؟ لم يطلبْ أحدٌ رأيَ القرى قبل أن تُحمّلَها سولاريس النقصَ أولَ مرة.",
+          "en": "And who decides who bears the shortage during this term? Nobody asked the villages before Solaris shifted the shortage onto them the first time."
+        },
+        {
+          "speaker": {
+            "ar": "الأميرة ليلى (12 عاماً)",
+            "en": "Princess Layla (12)"
+          },
+          "ar": "تضعُ ليلى يدَها الصغيرة فوق سولاريس وتهمس: «وإذا كان لا بدّ من أن يتألّمَ أحد... فلماذا لا يبدأ الألمُ من هنا؟»",
+          "en": "Layla rests her small hand over Solaris and whispers: \"And if someone truly has to hurt... why does the hurt never start here?\""
         }
       ]
     },
     "w3_wounded_guard": {
       "speaker": {
-        "ar": "الأميرة",
-        "en": "The Princess"
+        "ar": "الأميرة ليلى",
+        "en": "Princess Layla"
       },
       "portrait": "weary_cracked",
       "lines": [
         {
-          "ar": "حارس شاب يرتجف عند البوابة بعد أن مسّه شرر الختم... قوتي متعبة، فهل أتوقف لأجله؟",
-          "en": "A young guard trembles by the gate, scorched by sparks from the seal... my strength is low, yet should I stop for him?"
+          "ar": "حارسٌ شابٌّ يرتجفُ عند بوابةِ أسترال بعد اشتباكٍ بين حرس الفجر وفصيلٍ متشدّدٍ من «أبناء الرماد»... كلُّ طرفٍ يظنُّ أنّه يدافعُ عن بيته، والضحايا هم العاديّون دائماً.",
+          "en": "A young sentry trembles by Astral’s gate after a clash between the Dawn Guard and a radical faction of the Children of Ash... every side believes it is guarding its home, and ordinary people always pay first."
         }
       ]
     },
     "w4_king_mirrors": {
       "speaker": {
-        "ar": "الملك (الأب)",
-        "en": "The King (Father)"
+        "ar": "الملك تَيم (58 عاماً)",
+        "en": "King Taym (58)"
       },
       "portrait": "fading_ghost",
       "lines": [
         {
-          "ar": "وضعتُ عشرات المرايا حولي كي أضاعف النور... فما رأيتُ في كل مرآة سوى الليلة التي خنتُ فيها الغابة.",
-          "en": "I lined this hall with mirrors to multiply the light... yet every glass shows only the night I betrayed the forest."
+          "ar": "لم أخترعْ سرقةَ قلبِ النور يا ليلى؛ ورثتُ شبكةً أقامها المؤسّسون فوق الإخضاع، وحين ضعفتِ الشبكةُ قبل ثلاثين عاماً في مطلعِ عهدي، جدّدتُ خطيئتَها باستثناءاتٍ دائمةٍ كي لا تعودَ المجاعةُ إلى سولاريس.",
+          "en": "I did not invent the theft of the Heart of Light, Layla; I inherited a network the Founders built upon subjugation, and when it faltered thirty years ago at the dawn of my reign, I renewed its sin with permanent exemptions so famine would never return to Solaris."
+        },
+        {
+          "ar": "وضعتُ عشراتِ المرايا حولي كي أُضاعفَ النور... فما رأيتُ في كلِّ مرآةٍ سوى الوجوهِ التي دفعتْ ثمنَ استقرارِنا.",
+          "en": "I lined this chamber with mirrors to multiply the light... yet every glass shows only the faces that paid for our stability."
         }
       ]
     },
     "w4_forest_betrayal_truth": {
       "speaker": {
-        "ar": "الملك",
-        "en": "The King"
+        "ar": "غرفة المرايا — الملك تَيم والأمير كِنان",
+        "en": "Chamber of Mirrors — King Taym & Prince Kinan"
       },
       "portrait": "fading_ghost",
       "lines": [
         {
-          "ar": "أعطوني خبزاً وسحراً لشعبي الجائع، فسرقتُ قلب نورهم ودفنته تحت أساس القصر لأصنع «أكبر إمبراطورية».",
-          "en": "They gave bread and magic to my starving people, and I stole the heart of their light beneath our foundations to build \"the greatest empire.\""
+          "speaker": {
+            "ar": "الملك تَيم",
+            "en": "King Taym"
+          },
+          "ar": "قبل ثلاثين عاماً أمدّنا حراسُ الغابةِ بالخبرةِ والضوءِ وقتَ الشدّة، ثمّ حين طالبوا برفعِ الاحتكارِ جدّدتُ سجنَهم تحت أساسِ القصرِ تحت شعارِ «حماية الصفاء».",
+          "en": "Thirty years ago the forest wardens shared their craft and light in our hour of need; then when they demanded an end to the monopoly, I renewed their imprisonment beneath the palace foundations under the banner of \"protecting purity.\""
+        },
+        {
+          "speaker": {
+            "ar": "الأمير كِنان (22 عاماً)",
+            "en": "Prince Kinan (22)"
+          },
+          "ar": "في الحديقة كنتُ خائفاً وأهمسُ في الخفاء... لكن بعد أن رأيتُ أسماءَ القرى المهجّرة ورفاقي المعتقلين بسببِ صمتي، انتهى زمنُ الخوف يا أبي! لا أملكُ كلَّ الأجوبة، لكني أرفضُ إخفاءَ السؤال بعد اليوم!",
+          "en": "In the garden I was afraid and whispered in hiding... yet after seeing the displaced villages and my friends jailed while I stayed quiet, my fear is over, Father! I do not hold every answer, yet I refuse to hide the question any longer!"
         }
       ]
     },
     "w4_mother_final_whisper": {
       "speaker": {
-        "ar": "همس الملكة (الأم)",
-        "en": "The Queen's Whisper"
+        "ar": "همسُ الملكة أروى (من قلب الختم)",
+        "en": "Queen Arwa’s Whisper (From the Heart of the Seal)"
       },
       "portrait": "weary_cracked",
       "isWhisper": true,
       "lines": [
         {
-          "ar": "وصلتِ إلى النهاية يا صغيرتي... لا تحملي ذنب أبيكِ وحدكِ، ولا تصيري نسخةً منه.",
-          "en": "You have reached the end, little one... do not carry your father's guilt alone, nor become a shadow of him."
+          "ar": "لم أهربْ من القصرِ يوماً يا ليلى... في الليلة الرابعة عشرة دخلتُ الختمَ طوعاً كي لا يُساقَ أطفالي إليه حين ضعفتِ الشبكة.",
+          "en": "I never fled the palace, Layla... on the fourteenth night I entered the seal willingly so my children would never be dragged into it when the network weakened."
+        },
+        {
+          "ar": "وصلتِ إلى النهاية يا صغيرتي... لا تحملي ذنبَ أبيكِ وحدكِ، ولا تصيري نسخةً جديدةً من قفصِه.",
+          "en": "You have reached the end, little one... do not carry your father’s guilt alone, nor become a new copy of his cage."
         }
       ]
     },
     "w4_fourth_wall_final": {
       "speaker": {
-        "ar": "الأميرة (إليك مباشرة)",
-        "en": "The Princess (To You)"
+        "ar": "الأميرة ليلى (إليك مباشرةً وسط المرايا)",
+        "en": "Princess Layla (To You Amid the Mirrors)"
       },
       "portrait": "weary_cracked",
       "lines": [
         {
-          "ar": "أنتَ كنتَ معي منذ أول حجر في الحديقة. كنتَ من يختار متى أحتمي بالنور ومتى أحترق. ماذا ترى الآن؟",
-          "en": "You have walked beside me since the very first stone. You chose when I stayed safe in the light and when I burned. What do you choose now?"
+          "ar": "تتكرّرُ وجوهُ القصرِ في المرايا حتّى ينكسرَ الزجاجُ بيني وبينك... أنتَ كنتَ معي منذ أولِ حجرٍ في الحديقة، وكنتَ تختارُ متى أرتاحُ ومتى أحترق.",
+          "en": "Palace faces repeat across the mirrors until the glass cracks between me and you... you have walked beside me since the very first stone in the garden, choosing when I rested and when I burned."
+        },
+        {
+          "ar": "هل كنتَ تحميني يا من تحرّك يدي... أم تستعملني لتصل إلى النهاية؟",
+          "en": "Were you protecting me, you who move my hand... or using me to reach the ending?"
         }
       ]
     },

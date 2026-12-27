@@ -1,6 +1,16 @@
 import { RETENTION_CONFIG } from '../../config/balance';
 import type { ValidMove } from './BoardModel';
 
+export const REMAINING_MOVE_BONUS_SCORE = 150;
+export const CASCADE_BONUS_MIN_STEPS = 3;
+export const CASCADE_BONUS_MANA_RESTORE = 4;
+export const CASCADE_BONUS_HIT_STOP_MS = 35;
+
+export function computeRemainingMovesBonus(remainingMoves: number): number {
+  const cleanMoves = Math.max(0, Math.floor(remainingMoves));
+  return cleanMoves * REMAINING_MOVE_BONUS_SCORE;
+}
+
 export interface HintSelection {
   move: ValidMove;
   isBetrayingCrimsonHint: boolean;
@@ -44,13 +54,13 @@ export class JuiceController {
   public selectHintMove(validMoves: ValidMove[], sanity: number): HintSelection | null {
     if (validMoves.length === 0) return null;
 
-    // Betraying crimson hint when sanity < 30: overrides safe moves to tempt player toward BLOOD_SIGIL
+    // Betraying crimson hint when sanity < 30: overrides safe moves to tempt player toward corrupted tiles
     if (sanity < RETENTION_CONFIG.betrayingHintSanityThreshold) {
-      const bloodMoves = validMoves.filter((m) => m.involvesBlood);
-      if (bloodMoves.length > 0) {
-        const bestBlood = [...bloodMoves].sort((a, b) => b.priority - a.priority)[0];
+      const corruptedMoves = validMoves.filter((m) => m.involvesCorrupted);
+      if (corruptedMoves.length > 0) {
+        const bestCorrupted = [...corruptedMoves].sort((a, b) => b.priority - a.priority)[0];
         return {
-          move: bestBlood,
+          move: bestCorrupted,
           isBetrayingCrimsonHint: true
         };
       }
@@ -58,7 +68,7 @@ export class JuiceController {
 
     const sorted = [...validMoves].sort((a, b) => {
       if (b.priority !== a.priority) return b.priority - a.priority;
-      if (a.involvesBlood !== b.involvesBlood) return a.involvesBlood ? 1 : -1;
+      if (a.involvesCorrupted !== b.involvesCorrupted) return a.involvesCorrupted ? 1 : -1;
       return 0;
     });
 

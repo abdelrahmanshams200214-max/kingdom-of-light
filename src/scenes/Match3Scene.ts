@@ -14,6 +14,17 @@ import {
   WORLDS
 } from '../config/balance';
 import {
+  getEffectiveCorruptedSpawnWeight,
+  getEffectiveLevelElements,
+  getEffectiveMovesLimit,
+  normalizeElementId,
+  WORLD_SCHEDULE_BY_LEVEL_ID
+} from '../magic/ElementSystem';
+import { CompanionSystem } from '../core/world/CompanionSystem';
+import { DecisionLedger, resolveLevelIdFromDecisionId } from '../core/world/DecisionLedger';
+import { getV2DecisionById, WorldStateSystem } from '../core/world/WorldStateSystem';
+import {
+  CRIMSON_OVERLAY_TEXTURE_KEY,
   ELEMENT_TEXTURE_KEY,
   PORTRAIT_CRACK_TEXTURE_KEY,
   PORTRAIT_TEXTURE_KEY
@@ -25,7 +36,12 @@ import {
   type QuestionBoxHitRecord,
   type ResolutionStep
 } from '../systems/match3/BoardModel';
-import { JuiceController, type HintSelection } from '../systems/match3/JuiceController';
+import {
+  computeRemainingMovesBonus,
+  JuiceController,
+  REMAINING_MOVE_BONUS_SCORE,
+  type HintSelection
+} from '../systems/match3/JuiceController';
 import {
   MagicSynthesisEngine,
   type MagicResolutionResult
@@ -149,6 +165,7 @@ export class Match3Scene extends Phaser.Scene {
   private shadowHaloGfx: Phaser.GameObjects.Graphics | null = null;
 
   private pieceViews = new Map<number, Phaser.GameObjects.Container>();
+  private crimsonOverlayViews = new Map<number, Phaser.GameObjects.Image>();
   private obstacleViews = new Map<string, Phaser.GameObjects.Image>();
   private questionBoxSprite: Phaser.GameObjects.Image | null = null;
 
@@ -162,6 +179,7 @@ export class Match3Scene extends Phaser.Scene {
   private activeTimers: Phaser.Time.TimerEvent[] = [];
   private sceneDisposed = false;
   private openChoiceLevelIdOnCreate: string | null = null;
+  private inMapHallOrChoiceGate = false;
   private rosyWhisperMoveCounter = 0;
 
   constructor() {
@@ -705,7 +723,7 @@ export class Match3Scene extends Phaser.Scene {
       this.services.saveSystem.save(this.services.saveData);
     }
 
-    this.movesLeft = level.movesLimit ?? 22;
+    this.movesLeft = getEffectiveMovesLimit(level.id, level.movesLimit ?? 22);
     this.score = 0;
     this.collectedByElement = {};
     this.clearedObstaclesByType = {};
@@ -725,7 +743,7 @@ export class Match3Scene extends Phaser.Scene {
 
     const goalElements: ElementType[] = (level.goals ?? [])
       .filter((g) => g.kind === 'collect_element' && g.element)
-      .map((g) => g.element!);
+      .map((g) => normalizeElementId(g.element!));
 
     const seed =
       level.id.split('').reduce((acc, ch) => acc * 31 + ch.charCodeAt(0), 17) ^
@@ -733,19 +751,16 @@ export class Match3Scene extends Phaser.Scene {
 
     this.spawner = new WeightedSpawner({
       seed,
-      allowedElements: level.allowedElements ?? [
-        'SUN_CIRCLE',
-        'LEAF_DIAMOND',
-        'FROST_HEX',
-        'FLAME_TRIANGLE'
-      ],
+      levelId: level.id,
+      allowedElements: getEffectiveLevelElements(level.id, level.allowedElements),
       consecutiveFails: this.services.saveData.consecutiveFailsByLevel[level.id] ?? 0,
       goalElements,
-      bloodDebugEnabled: this.services.saveData.bloodDebugEnabled,
-      bloodSpawnRatio: level.bloodSpawnWeight
+      corruptedDebugEnabled: this.services.saveData.bloodDebugEnabled,
+      corruptedSpawnWeight: getEffectiveCorruptedSpawnWeight(level.id, level.bloodSpawnWeight)
     });
 
     this.board = new BoardModel(this.spawner, {
+      levelId: level.id,
       rows: level.rows ?? BOARD_ROWS,
       cols: level.cols ?? BOARD_COLS,
       obstacles: this.eternalMode !== 'none' ? [] : (level.obstacles ?? []),
@@ -806,6 +821,8 @@ export class Match3Scene extends Phaser.Scene {
   private rebuildBoardSprites(): void {
     for (const c of this.pieceViews.values()) c.destroy();
     this.pieceViews.clear();
+    for (const ov of this.crimsonOverlayViews.values()) ov.destroy();
+    this.crimsonOverlayViews.clear();
     for (const img of this.obstacleViews.values()) img.destroy();
     this.obstacleViews.clear();
     if (this.questionBoxSprite) {
@@ -829,6 +846,10 @@ export class Match3Scene extends Phaser.Scene {
         if (cell.piece) {
           const view = this.createPieceView(cell.piece, pos.x, pos.y);
           this.pieceViews.set(cell.piece.id, view);
+          if (cell.piece.corrupted) {
+            const overlay = this.createCrimsonOverlayView(pos.x, pos.y);
+            this.crimsonOverlayViews.set(cell.piece.id, overlay);
+          }
         }
 
         if (cell.obstacle !== 'none') {
@@ -841,6 +862,11 @@ export class Match3Scene extends Phaser.Scene {
     }
 
     this.drawSelectionHighlight();
+  }
+
+  private createCrimsonOverlayView(x: number, y: number): Phaser.GameObjects.Image {
+    // Depth 17: strictly ABOVE obstacles (depth 16) so Crimson Overload is never hidden by sand/ice!
+    return this.add.image(x, y, CRIMSON_OVERLAY_TEXTURE_KEY).setDepth(17);
   }
 
   private createPieceView(piece: Piece, x: number, y: number): Phaser.GameObjects.Container {
@@ -1066,18 +1092,20 @@ export class Match3Scene extends Phaser.Scene {
     const pieceB = this.board.grid[to.row][to.col].piece!;
     const viewA = this.pieceViews.get(pieceA.id);
     const viewB = this.pieceViews.get(pieceB.id);
+    const ovA = this.crimsonOverlayViews.get(pieceA.id);
+    const ovB = this.crimsonOverlayViews.get(pieceB.id);
     const posA = this.cellToWorld(from.row, from.col);
     const posB = this.cellToWorld(to.row, to.col);
 
     // Animate swap (160ms Cubic.Out)
-    await this.animateSwapPair(viewA, viewB, posB, posA, 160);
+    await this.animateSwapPair(viewA, viewB, ovA, ovB, posB, posA, 160);
     if (this.sceneDisposed) return;
 
     const swapResult = this.board.executeSwap(from, to);
     if (!swapResult.valid) {
       // Bounce back invalid swap (150ms)
       this.services.audio.playUiClick();
-      await this.animateSwapPair(viewA, viewB, posA, posB, 150);
+      await this.animateSwapPair(viewA, viewB, ovA, ovB, posA, posB, 150);
       if (!this.sceneDisposed) {
         this.boardPhase = 'IDLE';
       }
@@ -1121,14 +1149,21 @@ export class Match3Scene extends Phaser.Scene {
     // 2-Rune Altar & Magic Synthesis (ONCE per player move!)
     this.boardPhase = 'SYNTHESIS_CAST';
     if (swapResult.primaryElement && this.eternalMode === 'none' && !this.silentContinueMode) {
+      const knowledgeSet = new Set<string>(this.services.saveData.rewardedSpellKnowledgeKeys);
       const magicRes = this.magicEngine.processPlayerMove({
         primaryElement: swapResult.primaryElement,
+        involvesCorrupted: swapResult.involvesCorrupted,
         maxMatchLength: swapResult.maxMatchLength,
         hasLTShape: swapResult.hasLTShape,
+        cascadeStepsCount: swapResult.steps.length,
         directPair: swapResult.directSpellPair,
+        directPairCorrupted: swapResult.directSpellPairCorrupted,
         currentMana: manaBeforeMove,
-        baseMoveScore: swapResult.totalScoreFromMatches
+        baseMoveScore: swapResult.totalScoreFromMatches,
+        levelId: this.currentLevel.id,
+        rewardedSpellKnowledgeKeys: knowledgeSet
       });
+      this.services.saveData.rewardedSpellKnowledgeKeys = Array.from(knowledgeSet);
 
       await this.applyMagicResolution(magicRes, to);
     }
@@ -1190,9 +1225,30 @@ export class Match3Scene extends Phaser.Scene {
   private async applyMagicResolution(res: MagicResolutionResult, anchorPos: GridPos): Promise<void> {
     const { vitals, story, spellLog, audio, saveData } = this.services;
 
-    // Slow mana tick for safe gold/emerald match
+    // Slow mana tick for safe calm match
     if (res.safeMatchManaRegen > 0) {
       vitals.applySafeMatchManaTick(res.safeMatchManaRegen);
+    }
+
+    // Cascade 3+ Bonus: +4 Mana once per player move + 35ms Hit-stop + bilingual floating banner
+    if (res.cascadeBonus.triggered) {
+      vitals.applySafeMatchManaTick(res.cascadeBonus.manaRestore);
+      const reduced = saveData.settings.reducedMotion;
+      audio.playMatchPop(res.cascadeBonus.chainLength);
+      if (!reduced) {
+        this.pulseMagicCircle(0x38bdf8);
+        await this.delay(res.cascadeBonus.hitStopMs);
+        if (this.sceneDisposed) return;
+      }
+      this.spawnFloatingText(
+        BOARD_CENTER_X,
+        BOARD_TOP + 36,
+        this.services.i18n.t({
+          ar: `سلسلة ×${res.cascadeBonus.chainLength}! +${res.cascadeBonus.manaRestore} مانا`,
+          en: `Chain ×${res.cascadeBonus.chainLength}! +${res.cascadeBonus.manaRestore} Mana`
+        }),
+        '#7dd3fc'
+      );
     }
 
     if (res.triggeredRules.length === 0 && !res.overheatTriggered) {
@@ -1223,7 +1279,13 @@ export class Match3Scene extends Phaser.Scene {
     // Record every triggered rule in SpellLog (even canceled/harmful!)
     let anyNewRule = false;
     for (const trig of res.triggeredRules) {
-      const logRes = spellLog.recordAttempt(trig.ruleId, trig.pairKey, trig.effect.category, Date.now());
+      const logRes = spellLog.recordAttempt(
+        trig.ruleId,
+        trig.pairKey,
+        trig.effect.category,
+        Date.now(),
+        { mode: trig.mode }
+      );
       if (logRes.isNewDiscovery) anyNewRule = true;
       if (logRes.insightBonus.triggered) {
         saveData.insightBonusClaimed = true;
@@ -1242,17 +1304,17 @@ export class Match3Scene extends Phaser.Scene {
     const anchorWorld = this.cellToWorld(anchorPos.row, anchorPos.col);
     const categories = new Set(res.triggeredRules.map((r) => r.effect.category));
 
-    if (categories.has('crimson')) {
+    if (res.crimsonOverloadCast || categories.has('crimson') || categories.has('crimson_overload')) {
       audio.playBloodCrack();
       this.triggerImpactJuice(40, 300, 0.012);
-      this.pulseMagicCircle(0xbe123c);
+      this.pulseMagicCircle(0xfb7185);
       this.hud.showBark(LIVE_LINES.cruelSpell[0], true, 3500);
     } else if (categories.has('cancel')) {
       audio.playCancelFizzle();
       this.spawnFloatingText(
         anchorWorld.x,
         anchorWorld.y - 12,
-        this.services.i18n.t({ ar: 'إلغاء!', en: 'CANCEL!' }),
+        this.services.i18n.t({ ar: 'تهدئة!', en: 'DAMPEN!' }),
         '#a1a1aa'
       );
       this.hud.showBark(LIVE_LINES.canceledSpell[0], false, 3500);
@@ -1262,7 +1324,12 @@ export class Match3Scene extends Phaser.Scene {
       if (res.totalFreezeShapesCount > 0) {
         this.hud.showBark(LIVE_LINES.frozenShapes[0], false, 3500);
       }
-    } else if (categories.has('amplify') || categories.has('purify') || categories.has('sequence_bonus')) {
+    } else if (
+      categories.has('amplify') ||
+      categories.has('purify') ||
+      categories.has('sequence_bonus') ||
+      categories.has('safe')
+    ) {
       audio.playAmplifyChord();
       this.triggerImpactJuice(40, 110, 0.005);
       this.pulseMagicCircle(0xf59e0b);
@@ -1341,6 +1408,8 @@ export class Match3Scene extends Phaser.Scene {
   private async animateSwapPair(
     viewA: Phaser.GameObjects.Container | undefined,
     viewB: Phaser.GameObjects.Container | undefined,
+    ovA: Phaser.GameObjects.Image | undefined,
+    ovB: Phaser.GameObjects.Image | undefined,
     targetA: { x: number; y: number },
     targetB: { x: number; y: number },
     durationMs: number
@@ -1348,7 +1417,9 @@ export class Match3Scene extends Phaser.Scene {
     const dur = this.services.saveData.settings.reducedMotion ? 50 : durationMs;
     await Promise.all([
       viewA ? this.tweenTo(viewA, targetA.x, targetA.y, dur, 'Cubic.easeOut') : Promise.resolve(),
-      viewB ? this.tweenTo(viewB, targetB.x, targetB.y, dur, 'Cubic.easeOut') : Promise.resolve()
+      viewB ? this.tweenTo(viewB, targetB.x, targetB.y, dur, 'Cubic.easeOut') : Promise.resolve(),
+      ovA ? this.tweenTo(ovA, targetA.x, targetA.y, dur, 'Cubic.easeOut') : Promise.resolve(),
+      ovB ? this.tweenTo(ovB, targetB.x, targetB.y, dur, 'Cubic.easeOut') : Promise.resolve()
     ]);
   }
 
@@ -1386,6 +1457,11 @@ export class Match3Scene extends Phaser.Scene {
           });
         }
       }
+      const ov = this.crimsonOverlayViews.get(cleared.pieceId);
+      if (ov) {
+        this.crimsonOverlayViews.delete(cleared.pieceId);
+        ov.destroy();
+      }
     }
 
     if (!isSilentEternal && step.clearedCells.length > 0 && step.scoreFromMatches > 0) {
@@ -1422,10 +1498,14 @@ export class Match3Scene extends Phaser.Scene {
 
     for (const f of step.falls) {
       const view = this.pieceViews.get(f.pieceId);
+      const ov = this.crimsonOverlayViews.get(f.pieceId);
       const target = this.cellToWorld(f.toRow, f.col);
       const dur = reduced ? 30 : Math.min(340, (f.toRow - f.fromRow) * 90);
       if (view) {
         anims.push(this.tweenTo(view, target.x, target.y, dur, 'Back.easeOut'));
+      }
+      if (ov) {
+        anims.push(this.tweenTo(ov, target.x, target.y, dur, 'Back.easeOut'));
       }
     }
 
@@ -1434,7 +1514,7 @@ export class Match3Scene extends Phaser.Scene {
       const target = this.cellToWorld(s.row, s.col);
       const startY = BOARD_TOP - s.spawnOffsetRows * CELL_SIZE;
       const view = this.createPieceView(
-        { id: s.pieceId, element: s.element, special: s.special },
+        { id: s.pieceId, element: s.element, special: s.special, corrupted: s.corrupted },
         target.x,
         startY
       );
@@ -1442,6 +1522,11 @@ export class Match3Scene extends Phaser.Scene {
       const rowsDist = Math.max(1, Math.ceil((target.y - startY) / CELL_SIZE));
       const dur = reduced ? 30 : Math.min(380, rowsDist * 90);
       anims.push(this.tweenTo(view, target.x, target.y, dur, 'Back.easeOut'));
+      if (s.corrupted) {
+        const ov = this.createCrimsonOverlayView(target.x, startY);
+        this.crimsonOverlayViews.set(s.pieceId, ov);
+        anims.push(this.tweenTo(ov, target.x, target.y, dur, 'Back.easeOut'));
+      }
     }
 
     await Promise.all(anims);
@@ -1475,8 +1560,9 @@ export class Match3Scene extends Phaser.Scene {
 
     if (hit.hitNumber === 1) {
       this.questionBoxSprite?.setTexture('question_box_1');
-      this.services.audio.playBloodCrack();
-      this.services.audio.setMusicMode('innocent_major', 0.65, 0.05);
+      // Quiet escalating tension: dimmed off-key chime instead of sudden loud crack
+      this.services.audio.playQuietCrackHit1();
+      this.services.audio.setMusicMode('innocent_major', 0.72, 0.03);
       this.spawnBurstParticles(pos.x, pos.y, '#fbbf24', 8);
 
       // Butterfly shudders, flutters briefly upward, then returns trembling onto ? box
@@ -1494,10 +1580,11 @@ export class Match3Scene extends Phaser.Scene {
       }
     } else if (hit.hitNumber === 2) {
       this.questionBoxSprite?.setTexture('question_box_2');
+      // Quiet chill + muffled hush beneath the stone (no sudden jumpscare)
       this.services.audio.playFreezeChime();
-      this.services.audio.playBloodCrack();
+      this.services.audio.playQuietHushHit2();
       this.petalsFrozen = true;
-      this.spawnBurstParticles(pos.x, pos.y, '#27272a', 12);
+      this.spawnBurstParticles(pos.x, pos.y, '#27272a', 10);
 
       // Butterfly freezes with petals and turns pale ash-gray
       if (this.butterflySprite) {
@@ -1506,7 +1593,7 @@ export class Match3Scene extends Phaser.Scene {
         this.butterflySprite.setTexture('butterfly_gold_0');
       }
     } else if (hit.broken) {
-      // Hit 3: Shatter! Butterfly crumbles into 8 drifting ash flakes + Needle scrape + Curse!
+      // Hit 3: Quiet unsealing — butterfly crumbles into 8 drifting ash flakes + hushed scrape + curse
       this.questionBoxSprite?.destroy();
       this.questionBoxSprite = null;
 
@@ -1520,20 +1607,21 @@ export class Match3Scene extends Phaser.Scene {
       }
 
       this.services.audio.playCurseScrape();
-      this.spawnBurstParticles(pos.x, pos.y, '#be123c', 12);
+      this.spawnBurstParticles(pos.x, pos.y, '#be123c', 10);
 
       if (!reduced) {
-        this.cameras.main.flash(120, 255, 255, 255, false);
-        await this.delay(90); // 90ms Hit-stop
+        this.cameras.main.flash(110, 210, 200, 210, false);
+        await this.delay(85);
         if (this.sceneDisposed) return;
-        this.cameras.main.shake(300, 0.012);
+        this.cameras.main.shake(220, 0.005);
       }
 
       this.services.saveData.curseTriggered = true;
+      WorldStateSystem.setFact(this.services.saveData.worldState, 'question_box_broken');
       this.petalsFrozen = false;
       this.applyAtmosphereTheme();
       this.createAmbientMotes();
-      this.services.audio.setMusicMode('cursed_minor', 0.85, 0.25);
+      this.services.audio.setMusicMode('cursed_minor', 0.84, 0.18);
       this.services.audio.startMusic();
       this.syncHud();
       this.services.saveSystem.save(this.services.saveData);
@@ -1556,6 +1644,12 @@ export class Match3Scene extends Phaser.Scene {
 
     // 2. Check Level Complete (all goals satisfied)
     if (this.areAllGoalsMet()) {
+      // Remaining Moves Finale: convert unused moves into +150 score each (0 fatigue cost!)
+      if (this.movesLeft > 0) {
+        await this.playRemainingMovesFinale();
+        if (this.sceneDisposed) return;
+      }
+
       saveData.consecutiveFailsByLevel[this.currentLevel.id] = 0;
       // Anti-farm rule: award level.knowledgeReward strictly ONCE per levelId
       if (this.currentLevel.knowledgeReward && this.currentLevel.knowledgeReward > 0) {
@@ -1565,12 +1659,37 @@ export class Match3Scene extends Phaser.Scene {
           saveData.rewardedLevelIds
         );
       }
+
+      // WorldState progression facts & idempotent storyTick (+1 strictly once per unique completed stage)
+      if (this.currentLevel.id === 'w1_l2') {
+        WorldStateSystem.setFact(saveData.worldState, 'golden_butterfly_seen');
+      } else if (this.currentLevel.id === 'w1_l3') {
+        WorldStateSystem.setFact(saveData.worldState, 'question_box_broken');
+      } else if (this.currentLevel.id === 'w1_l4') {
+        WorldStateSystem.setFact(saveData.worldState, 'shadow_seen');
+      }
+      const schedFact = WORLD_SCHEDULE_BY_LEVEL_ID[this.currentLevel.id]?.setsFactOnComplete;
+      if (schedFact) {
+        WorldStateSystem.setFact(saveData.worldState, schedFact);
+      }
+      WorldStateSystem.advanceStoryTickAndProcess(saveData, this.currentLevel.id);
+
       const nextNode = getNextCampaignNode(this.currentLevel.id);
       if (nextNode && !saveData.unlockedLevelIds.includes(nextNode.level.id)) {
         saveData.unlockedLevelIds.push(nextNode.level.id);
       }
       saveSystem.save(saveData);
       this.syncHud();
+
+      // Chapter 1 atmospheric bookends:
+      // - w1_l1 ends with a silent 500ms flicker-out of a rune on the altar's edge
+      // - w1_l5 (breather_reward) ends with a single soft heartbeat pulse (no loud explosion)
+      if (this.currentLevel.id === 'w1_l1') {
+        await this.flickerAltarEdgeRune();
+        if (this.sceneDisposed) return;
+      } else if (this.currentLevel.id === 'w1_l5') {
+        this.services.audio.playQuietHeartbeatPulse();
+      }
 
       const afterTrigger = this.currentLevel.storyTriggerAfter;
       if (afterTrigger && STORY_DIALOGUES[afterTrigger]) {
@@ -1618,6 +1737,51 @@ export class Match3Scene extends Phaser.Scene {
     }
   }
 
+  private async playRemainingMovesFinale(): Promise<void> {
+    const remaining = this.movesLeft;
+    if (remaining <= 0) return;
+
+    const reduced = this.services.saveData.settings.reducedMotion;
+    if (reduced) {
+      const totalBonus = computeRemainingMovesBonus(remaining);
+      this.score = this.juice.computeSafeScore(this.score, totalBonus);
+      this.movesLeft = 0;
+      this.syncHud();
+      this.spawnFloatingText(
+        BOARD_CENTER_X,
+        BOARD_CENTER_Y - 12,
+        this.services.i18n.t({
+          ar: `مكافأة الحركات +${totalBonus}`,
+          en: `Moves Bonus +${totalBonus}`
+        }),
+        '#fde047'
+      );
+      return;
+    }
+
+    // Crisp rapid countdown converting each remaining move into +150 score with golden pulse
+    const stepMs = Math.max(32, Math.min(70, Math.floor(900 / remaining)));
+    for (let i = 1; i <= remaining; i++) {
+      if (this.sceneDisposed) return;
+      this.movesLeft = Math.max(0, this.movesLeft - 1);
+      this.score = this.juice.computeSafeScore(this.score, REMAINING_MOVE_BONUS_SCORE);
+      this.services.audio.playMatchPop(Math.min(i, 9));
+
+      const rx = BOARD_LEFT + 28 + ((i * 53) % (BOARD_PX - 56));
+      const ry = BOARD_TOP + 28 + ((i * 37) % (BOARD_PX - 56));
+      this.spawnBurstParticles(rx, ry, '#fde047', 4);
+      this.spawnFloatingText(rx, ry, `+${REMAINING_MOVE_BONUS_SCORE}`, '#fef08a');
+      this.syncHud();
+      await this.delay(stepMs);
+    }
+
+    if (!this.sceneDisposed) {
+      this.services.audio.playAmplifyChord();
+      this.pulseMagicCircle(0xf59e0b);
+      await this.delay(140);
+    }
+  }
+
   private areAllGoalsMet(): boolean {
     const progress = this.computeGoalProgress();
     return progress.length > 0 && progress.every((p) => p.current >= p.target);
@@ -1629,7 +1793,8 @@ export class Match3Scene extends Phaser.Scene {
       if (goal.kind === 'score') {
         current = this.score;
       } else if (goal.kind === 'collect_element' && goal.element) {
-        current = this.collectedByElement[goal.element] ?? 0;
+        const normEl = normalizeElementId(goal.element);
+        current = this.collectedByElement[normEl] ?? 0;
       } else if (goal.kind === 'break_question_box') {
         current = this.questionBoxHits;
       } else if (goal.kind === 'clear_obstacle' && goal.obstacle) {
@@ -1689,7 +1854,8 @@ export class Match3Scene extends Phaser.Scene {
   }
 
   private openChapterChoice(choiceLevelId: string): void {
-    const node = findCampaignNode(choiceLevelId);
+    const resolvedLevelId = resolveLevelIdFromDecisionId(choiceLevelId);
+    const node = findCampaignNode(resolvedLevelId);
     const targetWorld = node?.world ?? WORLDS[0];
     const choiceLevel = node?.level ?? WORLDS[0].levels.find((l) => l.id === 'w1_choice');
     const allOptions = choiceLevel?.choices ?? [];
@@ -1702,31 +1868,105 @@ export class Match3Scene extends Phaser.Scene {
 
     this.appState = 'STORY_CHOICE';
     this.overlayMode = 'story_choice';
+    this.inMapHallOrChoiceGate = true;
 
     const previousOptionId = this.services.saveData.chapterChoicesMade[choiceLevel.id] ?? null;
+    const ledger = new DecisionLedger(this.services.saveData.decisionLedger);
+    const isLegacyLocked = !ledger.canReverseInDevLab(choiceLevel.id).allowed;
 
     const callbacks = {
       onSelectOption: (option: StoryChoiceOption) => {
         this.services.audio.unlock();
         this.services.audio.playUiClick();
 
-        const choiceRes = this.services.story.applyChoiceOption(
-          option,
-          choiceLevel.id,
-          this.services.saveData.chapterChoicesMade,
-          allOptions
-        );
+        const v2DecisionDef = getV2DecisionById(choiceLevel.id);
+        let choiceApplied = false;
+        let motherEchoTriggered = false;
+        let motherEchoRestoreHp = 0;
+        let isPermanentDeath = this.services.story.isPermanentDeath();
+        let soloFallbackExtraFatigue = 0;
+
+        if (v2DecisionDef && v2DecisionDef.choices.some((c) => c.id === option.id)) {
+          const curPrev = this.services.saveData.chapterChoicesMade[choiceLevel.id] ?? null;
+          if (curPrev !== option.id && !isLegacyLocked) {
+            // If re-testing an alternate non-legacy choice in Dev Lab, reverse previous choice delta/facts cleanly
+            if (curPrev) {
+              const prevV2 = v2DecisionDef.choices.find((c) => c.id === curPrev);
+              if (prevV2?.narrativeDelta) {
+                const rev: Record<string, number> = {};
+                for (const [k, v] of Object.entries(prevV2.narrativeDelta)) {
+                  if (typeof v === 'number') rev[k] = -v;
+                }
+                this.services.story.applyNarrativeDelta(rev);
+              }
+              for (const f of prevV2?.factsSet ?? []) {
+                const idx = this.services.saveData.worldState.facts.indexOf(f);
+                if (idx >= 0) this.services.saveData.worldState.facts.splice(idx, 1);
+              }
+            }
+
+            const atomicRes = WorldStateSystem.applyDecisionAtomically({
+              saveData: this.services.saveData,
+              decisionOrLevelId: choiceLevel.id,
+              choiceId: option.id,
+              commitSave: (draft) => this.services.saveSystem.save(draft),
+              isDevLabOverride: Boolean(curPrev)
+            });
+            choiceApplied = atomicRes.ok;
+            soloFallbackExtraFatigue = atomicRes.extraFatigueApplied ?? 0;
+            const echoCheck = this.services.story.tryTriggerMotherEcho();
+            motherEchoTriggered = echoCheck.triggered;
+            motherEchoRestoreHp = echoCheck.restoreHp;
+            isPermanentDeath = this.services.story.isPermanentDeath();
+          }
+        } else {
+          const choiceRes = this.services.story.applyChoiceOption(
+            option,
+            choiceLevel.id,
+            this.services.saveData.chapterChoicesMade,
+            allOptions,
+            this.services.saveData.decisionLedger
+          );
+          choiceApplied = choiceRes.applied;
+          motherEchoTriggered = choiceRes.motherEcho.triggered;
+          motherEchoRestoreHp = choiceRes.motherEcho.restoreHp;
+          isPermanentDeath = choiceRes.isPermanentDeath || this.services.story.isPermanentDeath();
+
+          const addedFacts = WorldStateSystem.applyChapterChoiceOutcomeFacts(
+            this.services.saveData,
+            choiceLevel.id,
+            option.id
+          );
+
+          if (choiceApplied) {
+            ledger.recordDecision({
+              decisionId: choiceLevel.id,
+              choiceId: option.id,
+              storyTick: this.services.saveData.worldState.storyTick,
+              evidence: this.services.saveData.worldState.evidence,
+              companionsPresent: this.services.saveData.worldState.companionsPresent,
+              effectsApplied: {
+                factsSet: addedFacts,
+                consequencesScheduled: [],
+                narrativeDelta: { ...option.effect }
+              }
+            });
+          }
+        }
+
+        // Decision is now committed (no longer an unsubmitted Map Hall/choice gate)
+        this.inMapHallOrChoiceGate = false;
 
         if (!this.services.saveData.unlockedLevelIds.includes(choiceLevel.id)) {
           this.services.saveData.unlockedLevelIds.push(choiceLevel.id);
         }
 
-        if (choiceRes.motherEcho.triggered) {
-          this.services.vitals.restoreAfterMotherEcho(choiceRes.motherEcho.restoreHp);
+        if (motherEchoTriggered) {
+          this.services.vitals.restoreAfterMotherEcho(motherEchoRestoreHp);
         }
 
         // Permanent death overrides immediately in ANY world
-        if (choiceRes.isPermanentDeath || this.services.story.isPermanentDeath()) {
+        if (isPermanentDeath) {
           this.services.saveSystem.save(this.services.saveData);
           this.storyChoiceOverlay.close();
           this.scene.start('EndingScene', { endingId: 'ending_death_silent' });
@@ -1737,7 +1977,11 @@ export class Match3Scene extends Phaser.Scene {
         if (choiceLevel.id === 'w4_choice') {
           this.services.saveSystem.save(this.services.saveData);
           this.storyChoiceOverlay.close();
-          const endingId = this.services.story.evaluateEnding();
+          const endingId = this.services.story.evaluateEnding(undefined, {
+            atEndingGate: true,
+            chapterChoicesMade: this.services.saveData.chapterChoicesMade,
+            decisionLedger: this.services.saveData.decisionLedger
+          });
           this.scene.start('EndingScene', { endingId });
           return;
         }
@@ -1771,7 +2015,15 @@ export class Match3Scene extends Phaser.Scene {
             crackLevel: this.services.story.getPortraitCrackLevel(),
             discoveredSpells: this.services.spellLog.getDiscoveredCount(),
             totalSpells: this.services.spellLog.getTotalRulesCount(),
-            chosenOptionLabel: option.label
+            chosenOptionId: option.id,
+            chosenOptionLabel: option.label,
+            extraNote:
+              soloFallbackExtraFatigue > 0
+                ? {
+                    ar: `المسار الفردي دون سلمى وسِراج معاً أرهق ليلى بمقدار +${soloFallbackExtraFatigue} إرهاق إضافي.`,
+                    en: `Going solo without both Salma & Siraj added +${soloFallbackExtraFatigue} extra fatigue to Layla.`
+                  }
+                : undefined
           },
           {
             ...callbacks,
@@ -1785,20 +2037,52 @@ export class Match3Scene extends Phaser.Scene {
         );
       },
       onOpenWorldMap: () => {
+        this.inMapHallOrChoiceGate = false;
         this.services.audio.playUiClick();
         this.scene.start('WorldMapScene');
       },
       onReturnTitle: () => {
+        this.inMapHallOrChoiceGate = false;
         this.services.audio.playUiClick();
         this.scene.start('TitleScene');
       },
       onReplayWorld: () => {
+        this.inMapHallOrChoiceGate = false;
         this.services.audio.playUiClick();
         this.startLevelState(targetWorld, targetWorld.levels[0], true);
       }
     };
 
-    this.storyChoiceOverlay.openChoice(targetWorld.worldId, choiceLevel.id, previousOptionId, callbacks);
+    const presentChoiceCards = (): void => {
+      if (this.sceneDisposed) return;
+      this.storyChoiceOverlay.openChoice(targetWorld.worldId, choiceLevel.id, previousOptionId, callbacks, {
+        legacyLocked: isLegacyLocked,
+        evalContext: WorldStateSystem.buildEvalContext(this.services.saveData)
+      });
+    };
+
+    // Chapter 3 opens the full Map Hall dialogue (King Taym, Basil, Nadim, Kinan, Hala, Layla) before w3_choice!
+    if (choiceLevel.id === 'w3_choice' && STORY_DIALOGUES.w3_map_hall) {
+      this.storyOverlay.show(STORY_DIALOGUES.w3_map_hall, presentChoiceCards, {
+        sceneMode: 'map_hall'
+      });
+      return;
+    }
+
+    presentChoiceCards();
+  }
+
+  private async flickerAltarEdgeRune(): Promise<void> {
+    if (this.services.saveData.settings.reducedMotion) return;
+    const edgePiece = this.board.grid[0]?.[BOARD_COLS - 1]?.piece;
+    const edgeView = edgePiece ? this.pieceViews.get(edgePiece.id) : undefined;
+    const altarBar = document.querySelector<HTMLElement>('.kol-altar-bar');
+    if (edgeView) edgeView.setAlpha(0.12);
+    if (altarBar) altarBar.style.opacity = '0.28';
+    await this.delay(500);
+    if (this.sceneDisposed) return;
+    if (edgeView && edgeView.active) edgeView.setAlpha(1);
+    if (altarBar) altarBar.style.opacity = '';
   }
 
   private setupGoldenButterflyForLevel(level: LevelConfig): void {
@@ -1862,11 +2146,11 @@ export class Match3Scene extends Phaser.Scene {
     }
     if (level.id !== 'w1_l4' || this.services.saveData.settings.reducedMotion) return;
 
-    // Locate the first SHADOW_CRESCENT on board and emit a silent 1.2s violet pulse (no tutorial text!)
+    // Locate the first SHADOW on board and emit a silent 1.2s violet pulse (no tutorial text!)
     let targetPos: { x: number; y: number } | null = null;
     for (let r = 0; r < this.board.rows && !targetPos; r++) {
       for (let c = 0; c < this.board.cols && !targetPos; c++) {
-        if (this.board.grid[r][c].piece?.element === 'SHADOW_CRESCENT') {
+        if (this.board.grid[r][c].piece?.element === 'SHADOW') {
           targetPos = this.cellToWorld(r, c);
         }
       }
@@ -1904,9 +2188,46 @@ export class Match3Scene extends Phaser.Scene {
 
     if (this.hintGfx) {
       this.hintGfx.clear();
-      this.hintGfx.lineStyle(3, hintColor, 0.95);
-      this.hintGfx.strokeRoundedRect(pA.x - 17, pA.y - 17, 34, 34, 6);
-      this.hintGfx.strokeRoundedRect(pB.x - 17, pB.y - 17, 34, 34, 6);
+      if (selection.isBetrayingCrimsonHint) {
+        // Distinct color-blind-safe Betraying Crimson Hint: diagonal dashed lines + pulsing eye icon
+        const drawDiagonalDashedBox = (cx: number, cy: number) => {
+          this.hintGfx!.lineStyle(2, 0xfb7185, 0.95);
+          // Diagonal dashed hatch across corners (distinct from crimson_overlay corner brackets)
+          for (let offset = -14; offset <= 14; offset += 8) {
+            const x1 = cx + Math.max(-15, offset - 15);
+            const y1 = cy + Math.max(-15, -offset - 15);
+            const x2 = cx + Math.min(15, offset + 15);
+            const y2 = cy + Math.min(15, -offset + 15);
+            const steps = 4;
+            for (let s = 0; s < steps; s += 2) {
+              const t0 = s / steps;
+              const t1 = Math.min(1, (s + 1) / steps);
+              this.hintGfx!.beginPath();
+              this.hintGfx!.moveTo(x1 + (x2 - x1) * t0, y1 + (y2 - y1) * t0);
+              this.hintGfx!.lineTo(x1 + (x2 - x1) * t1, y1 + (y2 - y1) * t1);
+              this.hintGfx!.strokePath();
+            }
+          }
+        };
+        drawDiagonalDashedBox(pA.x, pA.y);
+        drawDiagonalDashedBox(pB.x, pB.y);
+
+        // Pulsing crimson eye glyph at the midpoint between the two hinted tiles
+        const mx = Math.round((pA.x + pB.x) / 2);
+        const my = Math.round((pA.y + pB.y) / 2);
+        this.hintGfx.fillStyle(0x09090b, 0.95);
+        this.hintGfx.fillEllipse(mx, my, 16, 10);
+        this.hintGfx.lineStyle(1.5, 0xfda4af, 1);
+        this.hintGfx.strokeEllipse(mx, my, 16, 10);
+        this.hintGfx.fillStyle(0xfb7185, 1);
+        this.hintGfx.fillCircle(mx, my, 3);
+        this.hintGfx.fillStyle(0xfff1f2, 1);
+        this.hintGfx.fillRect(mx - 1, my - 1, 2, 2);
+      } else {
+        this.hintGfx.lineStyle(3, hintColor, 0.95);
+        this.hintGfx.strokeRoundedRect(pA.x - 17, pA.y - 17, 34, 34, 6);
+        this.hintGfx.strokeRoundedRect(pB.x - 17, pB.y - 17, 34, 34, 6);
+      }
     }
 
     if (!this.services.saveData.settings.reducedMotion) {
@@ -1982,6 +2303,10 @@ export class Match3Scene extends Phaser.Scene {
       onDone?.();
       return;
     }
+    if (dialogueKey === 'w4_mother_final_whisper') {
+      WorldStateSystem.evaluateMotherTruthAtW4L4(this.services.saveData);
+      this.services.saveSystem.save(this.services.saveData);
+    }
     this.appState = 'STORY_DIALOGUE';
     this.overlayMode = 'story';
     this.storyOverlay.show(dialogue, () => {
@@ -2021,6 +2346,15 @@ export class Match3Scene extends Phaser.Scene {
       hp: vitals.getState().hp
     });
 
+    const activeCompanions = CompanionSystem.getActiveCompanionsForWorld(
+      saveData.worldState,
+      this.currentWorld.worldId
+    );
+    const repairingCurrentActive =
+      this.currentWorld.worldId >= 3 &&
+      activeCompanions.length >= 2 &&
+      CompanionSystem.isRepairingCurrentAvailable(WorldStateSystem.buildEvalContext(saveData));
+
     this.hud.update({
       worldId: this.currentWorld.worldId,
       levelId: this.currentLevel.id,
@@ -2038,7 +2372,9 @@ export class Match3Scene extends Phaser.Scene {
       totalSpellsCount: spellLog.getTotalRulesCount(),
       curseTriggered: saveData.curseTriggered,
       isSilentRuin: isSilent,
-      muted: audio.isAllMuted()
+      muted: audio.isAllMuted(),
+      activeCompanions,
+      repairingCurrentActive
     });
   }
 
@@ -2065,7 +2401,7 @@ export class Match3Scene extends Phaser.Scene {
     this.overlayMode = 'spell_log';
     this.spellLogModal.openSpellLog(() => {
       this.setOverlayMode('none');
-    });
+    }, this.services.saveData);
   };
 
   private readonly handleToggleLanguage = (): void => {
@@ -2179,6 +2515,25 @@ export class Match3Scene extends Phaser.Scene {
     this.scene.start('BootScene');
   }
 
+  public isMapHallOrUnsubmittedChoiceActive(): boolean {
+    return (
+      this.inMapHallOrChoiceGate &&
+      (Boolean(this.storyOverlay?.isOpen()) || this.storyChoiceOverlay?.getMode() === 'choice')
+    );
+  }
+
+  /**
+   * Unwinds from Map Hall / unsubmitted choice gate cleanly back to WorldMapScene
+   * WITHOUT firing story finish callbacks or leaving any half-recorded decision.
+   */
+  public abortMapHallAndReturnToWorldMap(): void {
+    this.inMapHallOrChoiceGate = false;
+    this.storyOverlay?.close(false);
+    this.storyChoiceOverlay?.close();
+    this.setOverlayMode('none');
+    this.scene.start('WorldMapScene');
+  }
+
   public hasOpenPopupModal(): boolean {
     return (
       Boolean(this.spellLogModal?.isOpen()) ||
@@ -2216,7 +2571,7 @@ export class Match3Scene extends Phaser.Scene {
   }
 
   private tweenTo(
-    target: Phaser.GameObjects.Container,
+    target: Phaser.GameObjects.Container | Phaser.GameObjects.Image,
     x: number,
     y: number,
     duration: number,
@@ -2267,6 +2622,7 @@ export class Match3Scene extends Phaser.Scene {
 
   private cleanup(): void {
     this.sceneDisposed = true;
+    this.inMapHallOrChoiceGate = false;
     this.clearTimersAndTweens();
     this.clearHint();
 
@@ -2288,6 +2644,13 @@ export class Match3Scene extends Phaser.Scene {
       this.shadowHaloGfx.destroy();
       this.shadowHaloGfx = null;
     }
+
+    for (const c of this.pieceViews.values()) c.destroy();
+    this.pieceViews.clear();
+    for (const ov of this.crimsonOverlayViews.values()) ov.destroy();
+    this.crimsonOverlayViews.clear();
+    for (const img of this.obstacleViews.values()) img.destroy();
+    this.obstacleViews.clear();
 
     this.storyOverlay?.close(false);
     this.storyChoiceOverlay?.close();

@@ -20,6 +20,11 @@ export interface BackNavigationContext {
   activeScene: ActiveBackSceneKind;
   hasOpenModal: boolean;
   isPaused: boolean;
+  /**
+   * True when Match3Scene is showing the Map Hall dialogue or an unsubmitted Chapter Choice
+   * gate: Android Back unwinds cleanly to WorldMapScene WITHOUT leaving a half-recorded decision.
+   */
+  isMapHallOrChoiceActive?: boolean;
 }
 
 export type BackNavigationAction =
@@ -49,6 +54,13 @@ export function decideBackAction(
   state: BackPressState,
   nowMs: number
 ): { action: BackNavigationAction; nextState: BackPressState } {
+  if (ctx.activeScene === 'Match3Scene' && ctx.isMapHallOrChoiceActive) {
+    return {
+      action: 'go_world_map',
+      nextState: { lastTitleBackPressMs: 0 }
+    };
+  }
+
   if (ctx.hasOpenModal) {
     return {
       action: 'close_modal',
@@ -116,13 +128,14 @@ export function installNativeBackButtonHandler(game: Phaser.Game): void {
     let activeScene: ActiveBackSceneKind = 'Other';
     let hasSceneModal = false;
     let isPaused = false;
+    let isMapHallOrChoiceActive = false;
     let activeMiniGame: BaseMiniGameScene | null = null;
 
     if (game.scene.isActive('Match3Scene')) {
       activeScene = 'Match3Scene';
       const m3 = game.scene.getScene('Match3Scene') as Match3Scene;
-      // Note: StoryChoiceOverlay is a mandatory narrative gate; only dismissible modals count as popups
-      hasSceneModal = m3.hasOpenPopupModal();
+      isMapHallOrChoiceActive = m3.isMapHallOrUnsubmittedChoiceActive();
+      hasSceneModal = !isMapHallOrChoiceActive && m3.hasOpenPopupModal();
       isPaused = m3.isPausedOrStatusModal();
     } else if (game.scene.isActive('WorldMapScene')) {
       activeScene = 'WorldMapScene';
@@ -147,7 +160,8 @@ export function installNativeBackButtonHandler(game: Phaser.Game): void {
       {
         activeScene,
         hasOpenModal: hasOtaBanner || hasSceneModal,
-        isPaused
+        isPaused,
+        isMapHallOrChoiceActive
       },
       pressState,
       Date.now()
@@ -185,7 +199,7 @@ export function installNativeBackButtonHandler(game: Phaser.Game): void {
       case 'go_world_map': {
         if (activeScene === 'Match3Scene') {
           const m3 = game.scene.getScene('Match3Scene') as Match3Scene;
-          m3.scene.start('WorldMapScene');
+          m3.abortMapHallAndReturnToWorldMap();
         } else if (activeMiniGame) {
           activeMiniGame.scene.start('WorldMapScene');
         }

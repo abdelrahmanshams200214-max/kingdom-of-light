@@ -1,0 +1,2083 @@
+{
+  "schemaVersion": "3.0.0",
+  "meta": {
+    "title": {
+      "ar": "مملكة النور",
+      "en": "Kingdom of Light"
+    },
+    "tone": "imperial_political_drama_with_escalating_psychological_horror_on_truth_reveals",
+    "baseEngine": "TypeScript 5 Strict + Phaser 3.80+ + Matter.js + Vite",
+    "legacySaveKey": "kol_save_v2_2",
+    "v2SaveKey": "kol_save_v3_0",
+    "saveEnvelopeRequired": true,
+    "keepLegacySaveReadOnly": true,
+    "insightThreshold": 13,
+    "insightCountMode": "unique_families_21",
+    "insightReward": {
+      "knowledge": 15,
+      "sanity": 5
+    },
+    "lowManaThreshold": 25,
+    "lowManaPowerMultiplier": 0.5,
+    "overheatThreshold": 3,
+    "overheatElement": "FIRE",
+    "overheatPenalty": {
+      "hp": -5,
+      "fatigue": 6,
+      "soul": 0
+    },
+    "overheatChangeNote": "Intentional change from v1.0 soulDelta: -4; MagicSynthesisEngine must read v2_core.json.",
+    "knowledgeFromSpellsOncePerLevel": true,
+    "maxCascadeDepth": 4,
+    "conditionEvaluatorMaxDepth": 16,
+    "levelIdAliases": {
+      "w3_choice": "w3_temporary_decree"
+    },
+    "chapter1ForbiddenTerms": {
+      "ar": [
+        "ابنتي",
+        "أروى",
+        "الأم",
+        "الزائف"
+      ],
+      "en": [
+        "daughter",
+        "Arwa",
+        "Mother",
+        "false light"
+      ]
+    },
+    "fatiguePerMove": 0.62
+  },
+  "cast": {
+    "kingdom": {
+      "ar": "مملكة النور",
+      "en": "Kingdom of Light"
+    },
+    "capital": {
+      "ar": "سولاريس",
+      "en": "Solaris",
+      "namingNote": "Ancient imperial tongue used on royal maps."
+    },
+    "outerCity": {
+      "ar": "أسترال",
+      "en": "Astral",
+      "namingNote": "Ancient imperial tongue used on royal maps."
+    },
+    "princess": {
+      "id": "princess",
+      "name": {
+        "ar": "الأميرة ليلى",
+        "en": "Princess Layla"
+      },
+      "age": 12
+    },
+    "king": {
+      "id": "king",
+      "name": {
+        "ar": "الملك تَيم",
+        "en": "King Taym"
+      },
+      "age": 58
+    },
+    "queen": {
+      "id": "queen",
+      "name": {
+        "ar": "الملكة أروى",
+        "en": "Queen Arwa"
+      },
+      "secret": "entered_seal_willingly_reveal_ch2_to_ch4"
+    },
+    "heir": {
+      "id": "heir",
+      "name": {
+        "ar": "الأمير باسل",
+        "en": "Prince Basil"
+      },
+      "age": 34,
+      "stance": "system_preservation"
+    },
+    "reformer": {
+      "id": "reformer",
+      "name": {
+        "ar": "الأمير نَديم",
+        "en": "Prince Nadim"
+      },
+      "age": 28,
+      "stance": "gradual_reform_with_past_guilt"
+    },
+    "rebel": {
+      "id": "rebel",
+      "name": {
+        "ar": "الأمير كِنان",
+        "en": "Prince Kinan"
+      },
+      "age": 22,
+      "stance": "fearful_ch1_to_radical_refusal_ch3"
+    },
+    "warden": {
+      "id": "warden_mays",
+      "name": {
+        "ar": "الحارسة مَيس",
+        "en": "Warden Mays"
+      },
+      "chapterIntroduced": 1
+    },
+    "ch1WhisperSpeaker": {
+      "ar": "همسٌ من تحت البلاط",
+      "en": "Whisper Beneath the Stone"
+    }
+  },
+  "legacyElementMigration": {
+    "FLAME_TRIANGLE": {
+      "element": "FIRE",
+      "corrupted": false
+    },
+    "FROST_HEX": {
+      "element": "WATER",
+      "corrupted": false
+    },
+    "LEAF_DIAMOND": {
+      "element": "EARTH",
+      "corrupted": false
+    },
+    "SUN_CIRCLE": {
+      "element": "LIGHT",
+      "corrupted": false
+    },
+    "SHADOW_CRESCENT": {
+      "element": "SHADOW",
+      "corrupted": false
+    },
+    "BLOOD_SIGIL": {
+      "element": "FIRE",
+      "corrupted": true
+    }
+  },
+  "legacySpellLogMigration": {
+    "rule_dawn_harmony": {
+      "targetId": "int_earth_light",
+      "mode": "safe",
+      "legacy": false
+    },
+    "rule_pure_circle": {
+      "targetId": "int_light_light",
+      "mode": "safe",
+      "legacy": false
+    },
+    "rule_frost_time": {
+      "targetId": "int_water_water",
+      "mode": "safe",
+      "legacy": false
+    },
+    "rule_echo_of_dawn": {
+      "targetId": "legacy_echo_of_dawn",
+      "mode": "safe",
+      "legacy": true
+    },
+    "rule_fire_ice_cancel": {
+      "targetId": "int_fire_water",
+      "mode": "safe",
+      "legacy": false
+    },
+    "rule_eclipse_cancel": {
+      "targetId": "int_light_shadow",
+      "mode": "safe",
+      "legacy": false
+    },
+    "rule_leaf_purify": {
+      "targetId": "int_water_light",
+      "mode": "safe",
+      "legacy": false
+    },
+    "rule_curse_freeze": {
+      "targetId": "int_earth_shadow",
+      "mode": "safe",
+      "legacy": false
+    },
+    "rule_shadow_tax": {
+      "targetId": "int_shadow_shadow",
+      "mode": "safe",
+      "legacy": false
+    },
+    "rule_ash_drain": {
+      "targetId": "int_fire_shadow",
+      "mode": "safe",
+      "legacy": false
+    },
+    "rule_forgotten_frost": {
+      "targetId": "int_water_shadow",
+      "mode": "safe",
+      "legacy": false
+    },
+    "rule_forest_burn": {
+      "targetId": "int_fire_earth",
+      "mode": "safe",
+      "legacy": false
+    },
+    "rule_blood_basic": {
+      "targetId": "legacy_crimson_strike",
+      "mode": "crimson",
+      "legacy": true
+    },
+    "rule_crimson_storm": {
+      "targetId": "int_fire_fire",
+      "mode": "crimson",
+      "legacy": false
+    },
+    "rule_memory_rift": {
+      "targetId": "int_shadow_shadow",
+      "mode": "crimson",
+      "legacy": false
+    },
+    "rule_false_light": {
+      "targetId": "int_light_shadow",
+      "mode": "crimson",
+      "legacy": false
+    }
+  },
+  "elements": [
+    {
+      "id": "FIRE",
+      "symbol": "△",
+      "glyphType": "triangle_up",
+      "colorHex": "#F97316",
+      "strokeColorHex": "#09090B",
+      "strokeWidthPx": 2,
+      "morallyNeutral": true,
+      "name": {
+        "ar": "النار",
+        "en": "Fire"
+      },
+      "domain": {
+        "ar": "الإطلاق والتحويل والتفكيك",
+        "en": "Release, transformation, dismantling"
+      }
+    },
+    {
+      "id": "WATER",
+      "symbol": "⬡",
+      "glyphType": "hexagon_drop",
+      "colorHex": "#38BDF8",
+      "strokeColorHex": "#0F172A",
+      "strokeWidthPx": 2,
+      "morallyNeutral": true,
+      "name": {
+        "ar": "الماء",
+        "en": "Water"
+      },
+      "domain": {
+        "ar": "التدفق والنقل والتهدئة والتجميد المضبوط",
+        "en": "Flow, transfer, calm, controlled freeze"
+      }
+    },
+    {
+      "id": "EARTH",
+      "symbol": "◇",
+      "glyphType": "diamond_solid",
+      "colorHex": "#10B981",
+      "strokeColorHex": "#064E3B",
+      "strokeWidthPx": 2,
+      "morallyNeutral": true,
+      "name": {
+        "ar": "الأرض",
+        "en": "Earth"
+      },
+      "domain": {
+        "ar": "الثبات والحماية والاحتواء والترميم",
+        "en": "Stability, protection, containment, repair"
+      }
+    },
+    {
+      "id": "AIR",
+      "symbol": "༄",
+      "glyphType": "spiral_wing_solid",
+      "colorHex": "#64748B",
+      "coreColorHex": "#F8FAFC",
+      "strokeColorHex": "#0F172A",
+      "strokeWidthPx": 2,
+      "deferredFromWorld1": true,
+      "morallyNeutral": true,
+      "name": {
+        "ar": "الهواء",
+        "en": "Air"
+      },
+      "domain": {
+        "ar": "الحركة والانتشار والفصل",
+        "en": "Motion, dispersal, separation"
+      }
+    },
+    {
+      "id": "LIGHT",
+      "symbol": "○",
+      "glyphType": "circle_ray",
+      "colorHex": "#F59E0B",
+      "strokeColorHex": "#451A03",
+      "strokeWidthPx": 2,
+      "morallyNeutral": true,
+      "name": {
+        "ar": "النور",
+        "en": "Light"
+      },
+      "domain": {
+        "ar": "الإظهار والتمييز والكشف والتوجيه",
+        "en": "Revelation, clarity, discernment, guidance"
+      }
+    },
+    {
+      "id": "SHADOW",
+      "symbol": "☾",
+      "glyphType": "crescent",
+      "colorHex": "#8B5CF6",
+      "strokeColorHex": "#1E1B4B",
+      "strokeWidthPx": 2,
+      "morallyNeutral": true,
+      "name": {
+        "ar": "الظّلّ",
+        "en": "Shadow"
+      },
+      "domain": {
+        "ar": "الحجب والعزل والامتصاص والصمت",
+        "en": "Concealment, isolation, absorption, silence"
+      }
+    }
+  ],
+  "crimsonOverloadModifier": {
+    "id": "CRIMSON_SEAL_OVERLOAD",
+    "trigger": "any_tile_in_pair_is_corrupted_or_forced_overcast",
+    "useRecipeCrimsonBlockOnly": true,
+    "visual": "four_corner_ticks_plus_8x8_top_right_badge_depth_17",
+    "coreColorHex": "#FB7185",
+    "highlightColorHex": "#FDA4AF",
+    "sparkColorHex": "#FFF1F2",
+    "outlineColorHex": "#09090B",
+    "betrayingHintDistinction": "diagonal_dashed_lines_plus_eye_icon",
+    "sandObstacleMaxAlpha": 0.62,
+    "soulAffectingCount": 5,
+    "note": {
+      "ar": "لا شرَّ في العناصر ذاتها؛ وإنما يولَدُ الثمن حين يُستَكرَهُ الختمُ القرمزيّ فوق حدّه.",
+      "en": "Elements hold no malice; the toll is born when the Crimson Seal is forced past its limit."
+    }
+  },
+  "worldElementSchedule": [
+    {
+      "levelId": "w1_l1",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "LIGHT"
+      ],
+      "corruptedSpawnWeight": 0,
+      "movesLimit": 28
+    },
+    {
+      "levelId": "w1_l2",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "LIGHT"
+      ],
+      "corruptedSpawnWeight": 0,
+      "movesLimit": 28
+    },
+    {
+      "levelId": "w1_l3",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "LIGHT"
+      ],
+      "corruptedSpawnWeight": 0,
+      "movesLimit": 26
+    },
+    {
+      "levelId": "w1_l4",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "LIGHT",
+        "SHADOW"
+      ],
+      "corruptedSpawnWeight": 0,
+      "movesLimit": 26,
+      "goalElementWeightBonus": 0.16
+    },
+    {
+      "levelId": "w1_l5",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "LIGHT"
+      ],
+      "corruptedSpawnWeight": 0,
+      "movesLimit": 28,
+      "pacingRole": "breather_reward"
+    },
+    {
+      "levelId": "w2_l1",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "LIGHT",
+        "AIR"
+      ],
+      "corruptedSpawnWeight": 0.1,
+      "movesLimit": 30,
+      "goalElementWeightBonus": 0.16
+    },
+    {
+      "levelId": "w2_l2",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "LIGHT",
+        "AIR",
+        "SHADOW"
+      ],
+      "corruptedSpawnWeight": 0.12,
+      "movesLimit": 29,
+      "goalElementWeightBonus": 0.16
+    },
+    {
+      "levelId": "w2_l3",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "AIR",
+        "LIGHT",
+        "SHADOW"
+      ],
+      "corruptedSpawnWeight": 0.15,
+      "movesLimit": 28,
+      "goalElementWeightBonus": 0.16
+    },
+    {
+      "levelId": "w2_l4",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "AIR",
+        "LIGHT",
+        "SHADOW"
+      ],
+      "corruptedSpawnWeight": 0.18,
+      "movesLimit": 26,
+      "goalElementWeightBonus": 0.16
+    },
+    {
+      "levelId": "w2_l5",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "LIGHT"
+      ],
+      "corruptedSpawnWeight": 0,
+      "movesLimit": 29,
+      "pacingRole": "breather_reward"
+    },
+    {
+      "levelId": "w3_l1",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "AIR",
+        "LIGHT",
+        "SHADOW"
+      ],
+      "corruptedSpawnWeight": 0.15,
+      "movesLimit": 32,
+      "goalElementWeightBonus": 0.16,
+      "forbidHiddenCorruptedUnderSandOrLock": true
+    },
+    {
+      "levelId": "w3_l2",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "AIR",
+        "LIGHT",
+        "SHADOW"
+      ],
+      "corruptedSpawnWeight": 0.18,
+      "movesLimit": 30,
+      "goalElementWeightBonus": 0.16,
+      "forbidHiddenCorruptedUnderSandOrLock": true,
+      "setsFactOnComplete": "energy_ledger_verified"
+    },
+    {
+      "levelId": "w3_l3",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "AIR",
+        "LIGHT",
+        "SHADOW"
+      ],
+      "corruptedSpawnWeight": 0.18,
+      "movesLimit": 30,
+      "goalElementWeightBonus": 0.16
+    },
+    {
+      "levelId": "w3_l4",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "AIR",
+        "LIGHT",
+        "SHADOW"
+      ],
+      "corruptedSpawnWeight": 0.22,
+      "movesLimit": 28,
+      "goalElementWeightBonus": 0.16
+    },
+    {
+      "levelId": "w3_l5",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "LIGHT",
+        "SHADOW"
+      ],
+      "corruptedSpawnWeight": 0,
+      "movesLimit": 30,
+      "pacingRole": "breather_reward",
+      "goalElementWeightBonus": 0.16
+    },
+    {
+      "levelId": "w4_l1",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "AIR",
+        "LIGHT",
+        "SHADOW"
+      ],
+      "corruptedSpawnWeight": 0.18,
+      "movesLimit": 34,
+      "goalElementWeightBonus": 0.16
+    },
+    {
+      "levelId": "w4_l2",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "AIR",
+        "LIGHT",
+        "SHADOW"
+      ],
+      "corruptedSpawnWeight": 0.18,
+      "movesLimit": 32,
+      "goalElementWeightBonus": 0.16
+    },
+    {
+      "levelId": "w4_l3",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "AIR",
+        "LIGHT",
+        "SHADOW"
+      ],
+      "corruptedSpawnWeight": 0.22,
+      "movesLimit": 30,
+      "goalElementWeightBonus": 0.16
+    },
+    {
+      "levelId": "w4_l4",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "AIR",
+        "LIGHT",
+        "SHADOW"
+      ],
+      "corruptedSpawnWeight": 0.24,
+      "movesLimit": 29,
+      "goalElementWeightBonus": 0.16
+    },
+    {
+      "levelId": "w4_l5",
+      "allowedElements": [
+        "FIRE",
+        "WATER",
+        "EARTH",
+        "LIGHT",
+        "SHADOW"
+      ],
+      "corruptedSpawnWeight": 0,
+      "movesLimit": 32,
+      "pacingRole": "breather_reward",
+      "goalElementWeightBonus": 0.16
+    }
+  ],
+  "interactions": [
+    {
+      "id": "int_fire_water",
+      "elements": [
+        "FIRE",
+        "WATER"
+      ],
+      "family": "steam_shift",
+      "soulAffecting": false,
+      "title": {
+        "ar": "التحوّل البخاريّ",
+        "en": "Steam Shift"
+      },
+      "safe": {
+        "effect": "melt_ice_or_cancel",
+        "mana": -6,
+        "hp": 0,
+        "fatigue": 0,
+        "soul": 0,
+        "sanity": 0,
+        "score": 160
+      },
+      "crimson": {
+        "effect": "scalding_burst_3x3",
+        "mana": -10,
+        "hp": -10,
+        "fatigue": 8,
+        "soul": 0,
+        "sanity": -2,
+        "score": 520
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "التقت النارُ بالماء فخفت حدّتهما... كأنّ الغضبَ يهدأ حين يُسمَع.",
+          "en": "Fire met water and softened... as if anger quiets once heard."
+        },
+        "crimson": {
+          "ar": "أُحرق صدري ببخارٍ حارقٍ ليُفتحَ الطريق بسرعة.",
+          "en": "Scalding steam seared my chest just to clear the path faster."
+        }
+      }
+    },
+    {
+      "id": "int_fire_earth",
+      "elements": [
+        "FIRE",
+        "EARTH"
+      ],
+      "family": "thermal_shaping",
+      "soulAffecting": false,
+      "title": {
+        "ar": "التشكيل الحراريّ",
+        "en": "Thermal Shaping"
+      },
+      "safe": {
+        "effect": "unlock_one",
+        "mana": -7,
+        "hp": 0,
+        "fatigue": 1,
+        "soul": 0,
+        "sanity": 0,
+        "score": 250
+      },
+      "crimson": {
+        "effect": "shatter_locks_area_3x3",
+        "mana": -11,
+        "hp": -11,
+        "fatigue": 9,
+        "soul": 0,
+        "sanity": -3,
+        "score": 640
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "سمعتُ في اللهب دفئاً يشبه خشبَ المدفأة لا حريقاً.",
+          "en": "Inside the flame I heard hearth-warmth, not ruin."
+        },
+        "crimson": {
+          "ar": "انكسر القفلُ... وشممتُ رائحةَ رمادٍ تشبه البيوتَ البعيدة.",
+          "en": "The lock shattered... and I smelled ash like the outer homes."
+        }
+      }
+    },
+    {
+      "id": "int_fire_air",
+      "elements": [
+        "FIRE",
+        "AIR"
+      ],
+      "family": "flame_surge",
+      "soulAffecting": false,
+      "title": {
+        "ar": "لهيبُ الاندفاع",
+        "en": "Flame Surge"
+      },
+      "safe": {
+        "effect": "clear_row",
+        "mana": -8,
+        "hp": 0,
+        "fatigue": 1,
+        "soul": 0,
+        "sanity": 0,
+        "score": 300
+      },
+      "crimson": {
+        "effect": "clear_cross_wide",
+        "mana": -13,
+        "hp": -13,
+        "fatigue": 10,
+        "soul": 0,
+        "sanity": -4,
+        "score": 780
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "نفختِ الريحُ في الجمر فمسحتْ صفّاً كاملاً بلمحٍ خاطف.",
+          "en": "Wind breathed into the ember and swept a whole row clean."
+        },
+        "crimson": {
+          "ar": "لَهَثَتْ أنفاسي مع الريح... أرجوكَ، لا تكرّر هذا بي.",
+          "en": "My breath tore away with the gale... please do not do this again."
+        }
+      }
+    },
+    {
+      "id": "int_fire_light",
+      "elements": [
+        "FIRE",
+        "LIGHT"
+      ],
+      "family": "radiance_flare",
+      "soulAffecting": true,
+      "title": {
+        "ar": "التوهّج الكاشف",
+        "en": "Radiant Flare"
+      },
+      "safe": {
+        "effect": "reveal_and_clear_3x3_soft",
+        "mana": -8,
+        "hp": 0,
+        "fatigue": 1,
+        "soul": 0,
+        "sanity": 0,
+        "score": 290
+      },
+      "crimson": {
+        "effect": "searing_beam_5x5",
+        "mana": -14,
+        "hp": -14,
+        "fatigue": 11,
+        "soul": -5,
+        "sanity": -5,
+        "score": 960
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "أضاءت الشعلةُ زوايا الرواق التي لم تطأها قدمٌ من قبل.",
+          "en": "The flare lit corridor corners no foot had ever reached."
+        },
+        "crimson": {
+          "ar": "النورُ الشديدُ يعمي ويَحرق... شعرتُ أن شيئاً منّي تآكل.",
+          "en": "Blinding light burns as much as flame... part of me thinned away."
+        }
+      }
+    },
+    {
+      "id": "int_fire_shadow",
+      "elements": [
+        "FIRE",
+        "SHADOW"
+      ],
+      "family": "ashen_burn",
+      "soulAffecting": true,
+      "title": {
+        "ar": "الاحتراقُ الكامن",
+        "en": "Ashen Burn"
+      },
+      "safe": {
+        "effect": "unlock_one_quietly",
+        "mana": -6,
+        "hp": 0,
+        "fatigue": 1,
+        "soul": 0,
+        "sanity": 0,
+        "knowledge": 2,
+        "score": 180
+      },
+      "crimson": {
+        "effect": "unlock_all_corrupt_trace",
+        "mana": -12,
+        "hp": -12,
+        "fatigue": 10,
+        "soul": -6,
+        "sanity": -4,
+        "knowledge": 5,
+        "score": 720
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "جمرةٌ مستترةٌ فتحتِ البابَ دون أن توقظَ الحرس.",
+          "en": "A veiled ember opened the clasp without waking the watch."
+        },
+        "crimson": {
+          "ar": "أكلتِ النارُ ما كان في الظّلّ... وسمعتُ أسماءَ غريبةً تبكي.",
+          "en": "Fire devoured what hid in shade... I heard strange names weeping."
+        }
+      }
+    },
+    {
+      "id": "int_water_earth",
+      "elements": [
+        "WATER",
+        "EARTH"
+      ],
+      "family": "living_channel",
+      "soulAffecting": false,
+      "title": {
+        "ar": "قناةُ الترميم",
+        "en": "Living Channel"
+      },
+      "safe": {
+        "effect": "restore_and_calm",
+        "mana": 12,
+        "hp": 3,
+        "fatigue": -2,
+        "soul": 0,
+        "sanity": 2,
+        "score": 200,
+        "perLevelEffectCap": 2
+      },
+      "crimson": {
+        "effect": "forced_siphon_mana_cost_hp",
+        "mana": 24,
+        "hp": -8,
+        "fatigue": 8,
+        "soul": 0,
+        "sanity": -2,
+        "score": 340
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "تسلّل الماءُ في التربة كعرقِ أمٍّ يهدّئ نَبضَ القصر.",
+          "en": "Water slipped into soil like a quiet pulse steadying my breathing."
+        },
+        "crimson": {
+          "ar": "انتزعتُ المانا من جسدي قسراً... امتلأتْ يدي وخَرَتْ ركبتاي.",
+          "en": "I wrenched mana from my own body... my hands filled while my knees gave out."
+        }
+      }
+    },
+    {
+      "id": "int_water_air",
+      "elements": [
+        "WATER",
+        "AIR"
+      ],
+      "family": "mist_transfer",
+      "soulAffecting": false,
+      "title": {
+        "ar": "الانتشار والضباب",
+        "en": "Mist Transfer"
+      },
+      "safe": {
+        "effect": "soft_shuffle_free_cap1",
+        "mana": -6,
+        "hp": 0,
+        "fatigue": 0,
+        "soul": 0,
+        "sanity": 1,
+        "score": 180,
+        "extraMoveCapPerLevel": 1
+      },
+      "crimson": {
+        "effect": "storm_shuffle_and_clear",
+        "mana": -11,
+        "hp": -9,
+        "fatigue": 9,
+        "soul": 0,
+        "sanity": -2,
+        "score": 520
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "تبدّلتِ الأماكنُ داخلَ الضباب دون أن أنفدَ.",
+          "en": "Pieces shifted through the mist without stealing my breath."
+        },
+        "crimson": {
+          "ar": "انقلب الضبابُ عاصفةً صارتْ تضربُ أذنيّ.",
+          "en": "The mist twisted into a gale that pounded inside my ears."
+        }
+      }
+    },
+    {
+      "id": "int_water_light",
+      "elements": [
+        "WATER",
+        "LIGHT"
+      ],
+      "family": "clear_spring",
+      "soulAffecting": false,
+      "title": {
+        "ar": "النبعُ الكاشف",
+        "en": "Clear Spring"
+      },
+      "safe": {
+        "effect": "purify_corrupted_tile",
+        "mana": 6,
+        "hp": 2,
+        "fatigue": 0,
+        "soul": 0,
+        "sanity": 1,
+        "knowledge": 2,
+        "score": 210
+      },
+      "crimson": {
+        "effect": "purge_all_corrupted_cost_hp",
+        "mana": -10,
+        "hp": -10,
+        "fatigue": 8,
+        "soul": 0,
+        "sanity": -2,
+        "score": 460
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "غسلتْ قطرةُ ضوءٍ شقّاً قرمزياً، فهدأ الارتجاف.",
+          "en": "A drop of light washed a crimson crack, and the trembling stilled."
+        },
+        "crimson": {
+          "ar": "نظّفتُ اللوحةَ كلّها، لكنّ الحمّى انتقلتْ إلى كفّيّ.",
+          "en": "I scoured the board clean, yet the fever moved into my palms."
+        }
+      }
+    },
+    {
+      "id": "int_water_shadow",
+      "elements": [
+        "WATER",
+        "SHADOW"
+      ],
+      "family": "deep_archive",
+      "soulAffecting": false,
+      "title": {
+        "ar": "الحفظُ العميق",
+        "en": "Deep Archive"
+      },
+      "safe": {
+        "effect": "freeze_two_protect_memory",
+        "mana": -5,
+        "hp": 0,
+        "fatigue": 0,
+        "soul": 0,
+        "sanity": 1,
+        "knowledge": 2,
+        "score": 170
+      },
+      "crimson": {
+        "effect": "abyss_freeze_row",
+        "mana": -10,
+        "hp": -8,
+        "fatigue": 8,
+        "soul": 0,
+        "sanity": -3,
+        "knowledge": 4,
+        "score": 420
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "جمّد الظّلُّ ذكرى كانت توشكُ أن تنزلق من الماء.",
+          "en": "Shade held a memory still before the water carried it away."
+        },
+        "crimson": {
+          "ar": "بردتْ أصابعي حتّى خِفتُ ألا تذوبَ مرّةً أخرى.",
+          "en": "My fingers went so cold I feared they would never thaw."
+        }
+      }
+    },
+    {
+      "id": "int_earth_air",
+      "elements": [
+        "EARTH",
+        "AIR"
+      ],
+      "family": "sand_erosion",
+      "soulAffecting": false,
+      "title": {
+        "ar": "الريحُ الناحتة",
+        "en": "Carving Gale"
+      },
+      "safe": {
+        "effect": "clear_sand_cells",
+        "mana": -7,
+        "hp": 0,
+        "fatigue": 1,
+        "soul": 0,
+        "sanity": 0,
+        "score": 240
+      },
+      "crimson": {
+        "effect": "strip_layer_row_and_col",
+        "mana": -12,
+        "hp": -10,
+        "fatigue": 9,
+        "soul": 0,
+        "sanity": -2,
+        "score": 610
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "أزاحتِ الريحُ الغبارَ عمّا كان مكتوماً تحت البلاط.",
+          "en": "The wind carved dust away from what lay buried under stone."
+        },
+        "crimson": {
+          "ar": "نحتتِ الصخرَ بعنفٍ... كأنها تريدُ محو الجدار كلّه.",
+          "en": "It tore into the stone as though wishing the whole wall gone."
+        }
+      }
+    },
+    {
+      "id": "int_earth_light",
+      "elements": [
+        "EARTH",
+        "LIGHT"
+      ],
+      "family": "wardens_veil",
+      "soulAffecting": false,
+      "title": {
+        "ar": "سترُ الحارس",
+        "en": "Warden's Veil"
+      },
+      "safe": {
+        "effect": "shield_cell_and_clear_cross",
+        "mana": 0,
+        "hp": 3,
+        "fatigue": 0,
+        "soul": 0,
+        "sanity": 2,
+        "score": 320
+      },
+      "crimson": {
+        "effect": "rigid_bastion_hurt_hp",
+        "mana": -10,
+        "hp": -8,
+        "fatigue": 8,
+        "soul": 0,
+        "sanity": -2,
+        "score": 560
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "تَشكّل درعٌ لطيفٌ يذكّرني بوقوفِ الحارسة مَيس أمام الباب.",
+          "en": "A gentle shield formed, reminding me of Warden Mays at the door."
+        },
+        "crimson": {
+          "ar": "صار الحجرُ قفصاً... يحمي الجسدَ ويحبسُ الهواء.",
+          "en": "The stone turned into a cage... guarding the body while sealing the air."
+        }
+      }
+    },
+    {
+      "id": "int_earth_shadow",
+      "elements": [
+        "EARTH",
+        "SHADOW"
+      ],
+      "family": "containment_seal",
+      "soulAffecting": true,
+      "title": {
+        "ar": "الختمُ والاحتواء",
+        "en": "Containment Seal"
+      },
+      "safe": {
+        "effect": "contain_corrupted_tile_to_ice",
+        "mana": -5,
+        "hp": 0,
+        "fatigue": 0,
+        "soul": 0,
+        "sanity": 1,
+        "score": 180
+      },
+      "crimson": {
+        "effect": "burial_lock_3x3",
+        "mana": -12,
+        "hp": -10,
+        "fatigue": 10,
+        "soul": -5,
+        "sanity": -4,
+        "score": 490
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "بنى الظّلُّ والترابُ قبةً تحبسُ الضرر دون أن تؤذي غيره.",
+          "en": "Earth and shade raised a quiet dome around the harm."
+        },
+        "crimson": {
+          "ar": "أُغلِق الختمُ على شيءٍ حيّ... تردّدَ صداهُ تحت أضلاعي.",
+          "en": "The seal closed over something living... its echo throbbed beneath my ribs."
+        }
+      }
+    },
+    {
+      "id": "int_air_light",
+      "elements": [
+        "AIR",
+        "LIGHT"
+      ],
+      "family": "dawn_signal",
+      "soulAffecting": false,
+      "title": {
+        "ar": "إشارةُ الفجر",
+        "en": "Dawn Signal"
+      },
+      "safe": {
+        "effect": "highlight_clue_and_clear_col",
+        "mana": -6,
+        "hp": 0,
+        "fatigue": 0,
+        "soul": 0,
+        "sanity": 1,
+        "knowledge": 2,
+        "score": 260
+      },
+      "crimson": {
+        "effect": "blinding_flash_clear_col_wide",
+        "mana": -11,
+        "hp": -9,
+        "fatigue": 8,
+        "soul": 0,
+        "sanity": -5,
+        "score": 680
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "حملَ النسيمُ خيطَ ضوءٍ كأنه يلوّح لنا من بعيد.",
+          "en": "The breeze bore a thread of light, beckoning from afar."
+        },
+        "crimson": {
+          "ar": "لمعتِ السماءُ بومضةٍ قاسيةٍ... فغابتْ عن عينيَّ الوجوه.",
+          "en": "A harsh flash split the air... and every face vanished from my sight."
+        }
+      }
+    },
+    {
+      "id": "int_air_shadow",
+      "elements": [
+        "AIR",
+        "SHADOW"
+      ],
+      "family": "moving_silence",
+      "soulAffecting": false,
+      "title": {
+        "ar": "الصمتُ المتحرّك",
+        "en": "Moving Silence"
+      },
+      "safe": {
+        "effect": "conceal_hazard_one_turn",
+        "mana": -6,
+        "hp": 0,
+        "fatigue": 0,
+        "soul": 0,
+        "sanity": 1,
+        "score": 170
+      },
+      "crimson": {
+        "effect": "mute_board_drain_sanity",
+        "mana": -11,
+        "hp": -8,
+        "fatigue": 8,
+        "soul": 0,
+        "sanity": -4,
+        "knowledge": 3,
+        "score": 410
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "هدأتْ ضوضاءُ القصر لحظةً... واسترحتُ من العيون المراقِبة.",
+          "en": "Palace noise hushed for a breath... free from watching eyes."
+        },
+        "crimson": {
+          "ar": "اختفى صوتي حتّى عن نفسي... لماذا لا يسمعني أحد؟",
+          "en": "Even my own voice vanished... why can no one hear me?"
+        }
+      }
+    },
+    {
+      "id": "int_light_shadow",
+      "elements": [
+        "LIGHT",
+        "SHADOW"
+      ],
+      "family": "eclipse_truth",
+      "soulAffecting": true,
+      "title": {
+        "ar": "الكسوف",
+        "en": "Eclipse"
+      },
+      "crimsonTitle": {
+        "ar": "النور الزائف",
+        "en": "False Light"
+      },
+      "safe": {
+        "effect": "silent_eclipse_reveal_trace",
+        "mana": -7,
+        "hp": 0,
+        "fatigue": 0,
+        "soul": 0,
+        "sanity": 0,
+        "knowledge": 3,
+        "score": 210
+      },
+      "crimson": {
+        "effect": "false_light_5x5_truth_shock",
+        "mana": -15,
+        "hp": -14,
+        "fatigue": 12,
+        "soul": -8,
+        "sanity": -8,
+        "knowledge": 7,
+        "score": 1100
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "حين التقى النورُ بالظّلّ، رأيتُ الحدودَ كما هي بلا زينة.",
+          "en": "Where light met shade, edges showed themselves without ornament."
+        },
+        "crimson": {
+          "ar": "تألّقتْ القاعةُ بنورٍ كاذبٍ أضاء لي كلّ سرٍّ... لكنني نسيتُ لحنَ أغنيتي.",
+          "en": "The hall blazed with a hollow glare showing every secret... yet I forgot my own lullaby."
+        }
+      }
+    },
+    {
+      "id": "int_fire_fire",
+      "elements": [
+        "FIRE",
+        "FIRE"
+      ],
+      "family": "self_focus",
+      "soulAffecting": false,
+      "title": {
+        "ar": "التركيز الحراريّ",
+        "en": "Thermal Focus"
+      },
+      "safe": {
+        "effect": "clear_target_3x3",
+        "mana": -9,
+        "hp": 0,
+        "fatigue": 2,
+        "soul": 0,
+        "sanity": 0,
+        "score": 320
+      },
+      "crimson": {
+        "effect": "overburn_4x4",
+        "mana": -13,
+        "hp": -13,
+        "fatigue": 11,
+        "soul": 0,
+        "sanity": -4,
+        "score": 780
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "اجتمعتِ الشرارتان فأذابتا العقدةَ في موضعٍ واحد.",
+          "en": "Two sparks met and melted the knot at a single point."
+        },
+        "crimson": {
+          "ar": "احترقتْ أناملي... كفى، لستُ حطباً يُرمى في المذبح.",
+          "en": "My fingertips burned... enough, I am not kindling for the altar."
+        }
+      }
+    },
+    {
+      "id": "int_water_water",
+      "elements": [
+        "WATER",
+        "WATER"
+      ],
+      "family": "self_flow",
+      "soulAffecting": false,
+      "title": {
+        "ar": "التدفّق المتّصل",
+        "en": "Connected Flow"
+      },
+      "safe": {
+        "effect": "extra_move_on_ice_and_mana",
+        "mana": 12,
+        "hp": 1,
+        "fatigue": 0,
+        "soul": 0,
+        "sanity": 1,
+        "score": 200,
+        "extraMoveCapPerLevel": 1
+      },
+      "crimson": {
+        "effect": "tidal_surge_drain_fatigue",
+        "mana": 20,
+        "hp": -6,
+        "fatigue": 9,
+        "soul": 0,
+        "sanity": -2,
+        "score": 480
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "سالَ الجليدُ نغماً هادئاً منحني نفساً إضافيّاً.",
+          "en": "Frost loosened into a quiet stream, granting one extra breath."
+        },
+        "crimson": {
+          "ar": "اندفع التيارُ بلا رحمةٍ وتركَ عظامي ترتجف.",
+          "en": "The tide surged without mercy, leaving my bones shaking."
+        }
+      }
+    },
+    {
+      "id": "int_earth_earth",
+      "elements": [
+        "EARTH",
+        "EARTH"
+      ],
+      "family": "self_anchor",
+      "soulAffecting": false,
+      "title": {
+        "ar": "التثبيت العميق",
+        "en": "Deep Anchor"
+      },
+      "safe": {
+        "effect": "fortify_cell_and_restore_hp",
+        "mana": -4,
+        "hp": 3,
+        "fatigue": 0,
+        "soul": 0,
+        "sanity": 1,
+        "score": 200
+      },
+      "crimson": {
+        "effect": "petrify_zone_heavy",
+        "mana": -10,
+        "hp": -8,
+        "fatigue": 8,
+        "soul": 0,
+        "sanity": -3,
+        "score": 450
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "أحسستُ بأقدامي ثابتةً فوق أرضٍ لا تنهار.",
+          "en": "My feet held steady over stone that did not crumble."
+        },
+        "crimson": {
+          "ar": "تصلّبتْ ذراعاي كالحجر الثقيل حتّى تعذّر رفعُهما.",
+          "en": "My arms grew heavy as carved stone until I could barely lift them."
+        }
+      }
+    },
+    {
+      "id": "int_air_air",
+      "elements": [
+        "AIR",
+        "AIR"
+      ],
+      "family": "self_gale",
+      "soulAffecting": false,
+      "title": {
+        "ar": "التيار المتصاعد",
+        "en": "Rising Current"
+      },
+      "safe": {
+        "effect": "clear_edges_light",
+        "mana": -6,
+        "hp": 0,
+        "fatigue": 1,
+        "soul": 0,
+        "sanity": 0,
+        "score": 240
+      },
+      "crimson": {
+        "effect": "cyclone_scatter",
+        "mana": -11,
+        "hp": -9,
+        "fatigue": 9,
+        "soul": 0,
+        "sanity": -3,
+        "score": 590
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "رفعتِ الريحُ أوراقَ الحديقة عن حوافّ الرخام.",
+          "en": "A rising breeze lifted scattered petals from the marble edges."
+        },
+        "crimson": {
+          "ar": "دارتِ القاعةُ من حولي... لم أعد أميّز السقف من الأرض.",
+          "en": "The chamber spun around me... ceiling and floor blurred together."
+        }
+      }
+    },
+    {
+      "id": "int_light_light",
+      "elements": [
+        "LIGHT",
+        "LIGHT"
+      ],
+      "family": "self_pure",
+      "soulAffecting": false,
+      "requireMatchSizeForSoulBonus": 5,
+      "fiveMatchBonus": {
+        "soul": 2,
+        "perLevelCap": 1
+      },
+      "title": {
+        "ar": "النور المركّز",
+        "en": "Focused Light"
+      },
+      "safe": {
+        "effect": "clear_most_common_element",
+        "mana": 10,
+        "hp": 2,
+        "fatigue": 1,
+        "soul": 0,
+        "sanity": 0,
+        "score": 340
+      },
+      "crimson": {
+        "effect": "blinding_nova",
+        "mana": -12,
+        "hp": -11,
+        "fatigue": 9,
+        "soul": 0,
+        "sanity": -5,
+        "score": 920
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "بهرني البياضُ لحظةً... النورُ الزائدُ يُرهقُ العينَ أيضاً.",
+          "en": "The whiteness dazzled for a heartbeat... even light tires the eye."
+        },
+        "crimson": {
+          "ar": "انفجر النورُ في المذبح فأُجبرتُ على إغماض جفنيّ بألم.",
+          "en": "Light burst off the altar, forcing my eyelids shut against the sting."
+        }
+      }
+    },
+    {
+      "id": "int_shadow_shadow",
+      "elements": [
+        "SHADOW",
+        "SHADOW"
+      ],
+      "family": "self_veil",
+      "soulAffecting": true,
+      "title": {
+        "ar": "العزل العميق",
+        "en": "Deep Isolation"
+      },
+      "safe": {
+        "effect": "deep_isolation_calm_memory",
+        "mana": -5,
+        "hp": 0,
+        "fatigue": 0,
+        "soul": 0,
+        "sanity": 1,
+        "knowledge": 2,
+        "score": 160
+      },
+      "crimson": {
+        "effect": "void_rift_erase_cost_sanity",
+        "mana": -12,
+        "hp": -10,
+        "fatigue": 10,
+        "soul": -6,
+        "sanity": -7,
+        "knowledge": 6,
+        "score": 680
+      },
+      "princessNote": {
+        "safe": {
+          "ar": "أحياناً يكون الظّلُّ ستراً رحيماً يمنحُ العقلَ سكينةً.",
+          "en": "Sometimes shade is a merciful veil, giving the mind room to rest."
+        },
+        "crimson": {
+          "ar": "تسلّل الفراغُ إلى داخلي... وتذكّرتُ أشياء لم تحدثْ لي وحدي.",
+          "en": "Emptiness seeped inward... and I remembered pains that were not mine alone."
+        }
+      }
+    }
+  ],
+  "companions": [
+    {
+      "id": "salma",
+      "name": {
+        "ar": "سلمى",
+        "en": "Salma"
+      },
+      "role": {
+        "ar": "طبيبة ميدانية",
+        "en": "Field Healer"
+      },
+      "affinities": [
+        "WATER",
+        "LIGHT"
+      ],
+      "sliceActiveIn": "V2-D"
+    },
+    {
+      "id": "siraj",
+      "name": {
+        "ar": "سِراج",
+        "en": "Siraj"
+      },
+      "role": {
+        "ar": "مهندس شبكات",
+        "en": "Grid Engineer"
+      },
+      "affinities": [
+        "EARTH",
+        "AIR"
+      ],
+      "sliceActiveIn": "V2-D"
+    },
+    {
+      "id": "iyas",
+      "name": {
+        "ar": "إياس",
+        "en": "Iyas"
+      },
+      "role": {
+        "ar": "أمين أرشيف",
+        "en": "Archivist"
+      },
+      "affinities": [
+        "LIGHT",
+        "SHADOW"
+      ],
+      "sliceActiveIn": "V2-E"
+    },
+    {
+      "id": "raed",
+      "name": {
+        "ar": "رائد",
+        "en": "Raed"
+      },
+      "role": {
+        "ar": "حارس سابق",
+        "en": "Former Guard"
+      },
+      "affinities": [
+        "EARTH",
+        "FIRE"
+      ],
+      "sliceActiveIn": "V2-E"
+    },
+    {
+      "id": "layan",
+      "name": {
+        "ar": "ليان",
+        "en": "Layan"
+      },
+      "role": {
+        "ar": "دليلةُ طُرُق",
+        "en": "Pathfinder"
+      },
+      "affinities": [
+        "AIR",
+        "SHADOW"
+      ],
+      "sliceActiveIn": "V2-E"
+    },
+    {
+      "id": "hala",
+      "name": {
+        "ar": "هالة",
+        "en": "Hala"
+      },
+      "role": {
+        "ar": "قائدة قرية",
+        "en": "Village Leader"
+      },
+      "affinities": [
+        "WATER",
+        "EARTH"
+      ],
+      "sliceActiveIn": "V2-E",
+      "presentInMapHall": true
+    }
+  ],
+  "synergies": [
+    {
+      "id": "REPAIRING_CURRENT",
+      "companions": [
+        "salma",
+        "siraj"
+      ],
+      "elements": [
+        "WATER",
+        "EARTH",
+        "LIGHT"
+      ],
+      "title": {
+        "ar": "مجرى الإصلاح",
+        "en": "Repairing Current"
+      },
+      "condition": {
+        "type": "all",
+        "conditions": [
+          {
+            "type": "FACT_PRESENT",
+            "factId": "energy_ledger_verified"
+          },
+          {
+            "type": "COMPANION_PRESENT",
+            "companionId": "salma"
+          },
+          {
+            "type": "COMPANION_PRESENT",
+            "companionId": "siraj"
+          }
+        ]
+      },
+      "effect": "redistribute_energy_showing_affected_nodes_no_free_energy"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "w1_choice",
+      "levelId": "w1_choice",
+      "chapterId": "ch01_rose_garden",
+      "affectsMercyOrLeave": false,
+      "choices": [
+        {
+          "id": "w1_demand_truth",
+          "label": {
+            "ar": "أريد أن أعرف الحقيقة.",
+            "en": "I want to know the truth."
+          },
+          "factsSet": [
+            "w1_truth_requested"
+          ],
+          "narrativeDelta": {
+            "knowledge": 6
+          }
+        },
+        {
+          "id": "w1_hide_eyes",
+          "label": {
+            "ar": "سأنتظر... لستُ مستعدةً للمواجهة الآن.",
+            "en": "I will wait... I am not ready to face this yet."
+          },
+          "factsSet": [
+            "w1_confrontation_delayed"
+          ],
+          "narrativeDelta": {
+            "sanity": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "w3_temporary_decree",
+      "levelId": "w3_choice",
+      "chapterId": "ch03_astral_decree",
+      "affectsMercyOrLeave": true,
+      "choices": [
+        {
+          "id": "accept_as_is",
+          "label": {
+            "ar": "إبقاء المرسوم كما هو: حمايةُ مرافق سولاريس مقابل استمرار استنزاف أسترال.",
+            "en": "Keep the decree as-is: protect Solaris facilities at Astral's ongoing drain."
+          },
+          "factsSet": [
+            "decree_accepted_without_safeguards"
+          ],
+          "schedules": [
+            "decree_burden_escalates"
+          ],
+          "narrativeDelta": {
+            "knowledge": 2
+          }
+        },
+        {
+          "id": "reject_immediately",
+          "label": {
+            "ar": "إيقاف السحب فوراً: رفعُ العبء عن أسترال مع خطر انقطاع خدماتٍ حيوية في سولاريس.",
+            "en": "Halt the drain now: relieve Astral while risking vital service outages in Solaris."
+          },
+          "factsSet": [
+            "decree_rejected_immediately"
+          ],
+          "schedules": [
+            "solaris_service_disrupted"
+          ],
+          "narrativeDelta": {
+            "knowledge": 3
+          }
+        },
+        {
+          "id": "accept_with_safeguards",
+          "label": {
+            "ar": "قبولٌ مؤقّتٌ مشروط بمراجعة علنية وضمانات علاجية (بموجب سجل الطاقة).",
+            "en": "Conditional temporary term with public review and medical safeguards (using verified ledger)."
+          },
+          "availability": {
+            "type": "FACT_PRESENT",
+            "factId": "energy_ledger_verified"
+          },
+          "createsPolicy": "regional_energy_transition",
+          "factsSet": [
+            "temporary_policy_pending_review"
+          ],
+          "schedules": [
+            "review_regional_energy_policy"
+          ],
+          "narrativeDelta": {
+            "mercyChoices": 1,
+            "knowledge": 5
+          }
+        },
+        {
+          "id": "prepare_alternative_first",
+          "label": {
+            "ar": "بناء عقدة محلية بديلة وتقنينٌ مشترك (أسهل مع سلمى وسِراج، وأشقّ دونهما).",
+            "en": "Build a local alternative node with shared rationing (easier with Salma & Siraj, harder solo)."
+          },
+          "availability": {
+            "type": "FACT_PRESENT",
+            "factId": "energy_ledger_verified"
+          },
+          "companionBonusSynergy": "REPAIRING_CURRENT",
+          "soloFallback": {
+            "minigameDifficulty": "hard",
+            "extraFatigue": 6
+          },
+          "requiresMinigame": "w3_mg1",
+          "factsSet": [
+            "alternative_network_prepared"
+          ],
+          "schedules": [
+            "transition_delay_strain"
+          ],
+          "narrativeDelta": {
+            "mercyChoices": 1,
+            "knowledge": 6
+          }
+        }
+      ]
+    }
+  ],
+  "policies": [
+    {
+      "policyId": "regional_energy_transition",
+      "sourceDecisionId": "w3_temporary_decree",
+      "purpose": "protect_critical_services_during_astral_transition",
+      "affectedRegions": [
+        "astral"
+      ],
+      "reviewOffsetStoryTicks": 3,
+      "sunsetOffsetStoryTicks": 6,
+      "mitigations": [
+        "minimum_clinic_supply",
+        "reserve_access"
+      ],
+      "alternativePlanId": "astral_local_node",
+      "oversightActor": "independent_astral_council",
+      "stopConditions": [
+        {
+          "type": "FACT_PRESENT",
+          "factId": "clinic_service_failed"
+        },
+        {
+          "type": "FACT_PRESENT",
+          "factId": "alternative_node_operational"
+        },
+        {
+          "type": "FACT_PRESENT",
+          "factId": "review_rejected_necessity"
+        }
+      ],
+      "autoRenew": false
+    }
+  ],
+  "consequences": [
+    {
+      "id": "decree_burden_escalates",
+      "dueOffsetStoryTicks": 3,
+      "priority": 70,
+      "condition": {
+        "type": "FACT_PRESENT",
+        "factId": "decree_accepted_without_safeguards"
+      },
+      "effects": {
+        "factsSet": [
+          "astral_unrest_escalated"
+        ],
+        "regionDelta": {
+          "astral": {
+            "stability": -15
+          }
+        }
+      }
+    },
+    {
+      "id": "solaris_service_disrupted",
+      "dueOffsetStoryTicks": 2,
+      "priority": 80,
+      "condition": {
+        "type": "FACT_PRESENT",
+        "factId": "decree_rejected_immediately"
+      },
+      "effects": {
+        "factsSet": [
+          "solaris_outage_logged"
+        ],
+        "regionDelta": {
+          "solaris": {
+            "stability": -12
+          }
+        },
+        "narrativeDelta": {
+          "sanity": -3
+        }
+      }
+    },
+    {
+      "id": "review_regional_energy_policy",
+      "dueOffsetStoryTicks": 3,
+      "priority": 90,
+      "condition": {
+        "type": "POLICY_STATUS",
+        "policyId": "regional_energy_transition",
+        "status": "active"
+      },
+      "effects": {
+        "policyTransition": {
+          "policyId": "regional_energy_transition",
+          "to": "under_review"
+        },
+        "factsSet": [
+          "temporary_policy_reviewed"
+        ]
+      }
+    },
+    {
+      "id": "transition_delay_strain",
+      "dueOffsetStoryTicks": 2,
+      "priority": 65,
+      "condition": {
+        "type": "FACT_PRESENT",
+        "factId": "alternative_network_prepared"
+      },
+      "effects": {
+        "factsSet": [
+          "shared_rationing_endured"
+        ],
+        "regionDelta": {
+          "solaris": {
+            "stability": -6
+          },
+          "astral": {
+            "stability": -4
+          }
+        }
+      }
+    }
+  ],
+  "initialWorldState": {
+    "storyTick": 0,
+    "facts": [],
+    "network": {
+      "heartEfficiency": 72,
+      "solarisLoad": 85,
+      "astralDrain": 68
+    },
+    "regions": {
+      "solaris": {
+        "stability": 82,
+        "services": 90
+      },
+      "astral": {
+        "stability": 44,
+        "services": 38
+      }
+    },
+    "institutions": {
+      "crown_council": "supportive",
+      "dawn_guard": "neutral",
+      "archive_house": "wary",
+      "seal_circle": "wary",
+      "light_courts": "neutral",
+      "energy_bureau": "supportive"
+    },
+    "factions": {
+      "ash_children_protectors": "wary",
+      "ash_children_radicals": "opposed",
+      "solaris_citizens": "neutral"
+    },
+    "royalFamily": {
+      "taym": "guarded",
+      "basil": "supportive",
+      "nadim": "cooperative",
+      "kinan": "wary"
+    },
+    "activePolicies": [],
+    "evidence": [],
+    "pendingConsequences": [],
+    "completedConsequenceIds": [],
+    "rewardedSpellKnowledgeKeys": [],
+    "storyTickAdvancedLevelIds": []
+  },
+  "endings": [
+    {
+      "id": "ending_death_silent",
+      "priority": 1,
+      "rule": "soul <= 0 || deaths >= 12 (after motherEcho exhausted)"
+    },
+    {
+      "id": "ending_rosy_delusion",
+      "priority": 2,
+      "rule": "sanity <= 15 || (atEndingGate && knowledge < 58)"
+    },
+    {
+      "id": "ending_sovereign_redress",
+      "priority": 3,
+      "rule": "atEndingGate && knowledge >= 75 && sanity >= 40 && mercyChoices > leaveChoices && choice_throne_justice"
+    },
+    {
+      "id": "ending_free_departure",
+      "priority": 4,
+      "rule": "default_fallback_for_all_remaining_survivors"
+    }
+  ],
+  "epilogueVariants": [
+    {
+      "id": "epi_policy_reviewed",
+      "axis": "policy",
+      "condition": {
+        "type": "FACT_PRESENT",
+        "factId": "temporary_policy_reviewed"
+      },
+      "text": {
+        "ar": "وللمرّة الأولى في تاريخ المملكة، عُرِضَ مرسومُ طوارئ لمراجعةٍ علنيّةٍ أمامَ من أُثقِلوا بعبئِه.",
+        "en": "For the first time in the realm's history, an emergency decree faced public review before those it burdened."
+      }
+    },
+    {
+      "id": "epi_policy_unreviewed",
+      "axis": "policy",
+      "condition": {
+        "type": "FACT_PRESENT",
+        "factId": "decree_accepted_without_safeguards"
+      },
+      "text": {
+        "ar": "بقي المرسومُ «المؤقّتُ» جاثماً فوق أسترال... كما تبقى كلُّ الاستثناءات حين يغيبُ الرقيب.",
+        "en": "The \"temporary\" decree stayed looming over Astral... like every exception left unwatched."
+      }
+    },
+    {
+      "id": "epi_policy_halted_shock",
+      "axis": "policy",
+      "condition": {
+        "type": "FACT_PRESENT",
+        "factId": "decree_rejected_immediately"
+      },
+      "text": {
+        "ar": "توقّفَ السحبُ فجأةً فتنفّستْ أسترال، لكنّ سولاريس ذاقتْ لياليَ مظلمةً وتكلفةً قاسيةً على الأبرياء.",
+        "en": "The drain stopped abruptly and Astral breathed again, yet Solaris endured dark nights with a heavy toll on the innocent."
+      }
+    },
+    {
+      "id": "epi_alt_network",
+      "axis": "policy",
+      "condition": {
+        "type": "FACT_PRESENT",
+        "factId": "alternative_network_prepared"
+      },
+      "text": {
+        "ar": "أُضيئت عيادةُ أسترال من عقدتها المحليّة دون أن يُظلِمَ جناحٌ واحدٌ في سولاريس — وإن بعدَ ليالٍ من شُحٍّ وتقنينٍ مشترك.",
+        "en": "Astral's clinic lit from its local node without darkening a ward in Solaris — though only after nights of shared rationing."
+      }
+    },
+    {
+      "id": "epi_archive_public",
+      "axis": "archive",
+      "condition": {
+        "type": "FACT_PRESENT",
+        "factId": "archive_disclosed_publicly"
+      },
+      "text": {
+        "ar": "فُتحتْ دفاترُ دار السجل على الملأ، فلم تعدِ الجرائمُ الماضيةُ تُسمّى «إجراءاتٍ مؤقّتة».",
+        "en": "The Archive House ledgers were opened to the public; past cruelties could no longer hide behind \"temporary measures\"."
+      }
+    },
+    {
+      "id": "epi_archive_sealed",
+      "axis": "archive",
+      "condition": {
+        "type": "FACT_ABSENT",
+        "factId": "archive_disclosed_publicly"
+      },
+      "text": {
+        "ar": "ظلّتْ صفحاتٌ كثيرةٌ في دار السجل بيضاءَ، تتوارثها أيادٍ جديدةٌ تَعِدُ بأن تفتحها غداً.",
+        "en": "Many pages of the Archive House stayed blank, passed to new hands promising to open them tomorrow."
+      }
+    },
+    {
+      "id": "epi_brothers_aligned",
+      "axis": "brothers",
+      "condition": {
+        "type": "FACT_PRESENT",
+        "factId": "brothers_reconciled_council"
+      },
+      "text": {
+        "ar": "جلس باسل ونَديم وكِنان إلى طاولةٍ واحدة، لا لأنهم اتّفقوا، بل لأنهم كفّوا عن إخفاء الخسارة.",
+        "en": "Basil, Nadim, and Kinan sat at one table — not because they agreed, but because they stopped hiding the cost."
+      }
+    },
+    {
+      "id": "epi_brothers_fractured",
+      "axis": "brothers",
+      "condition": {
+        "type": "FACT_ABSENT",
+        "factId": "brothers_reconciled_council"
+      },
+      "text": {
+        "ar": "افترق الإخوةُ الثلاثةُ بين قصرٍ يحرس النظام، ودفترٍ يعتذر، ورايةٍ لا تثقُ بالوعود.",
+        "en": "The three brothers parted ways: a throne guarding order, a ledger apologizing, and a banner weary of promises."
+      }
+    },
+    {
+      "id": "epi_mother_truth_found",
+      "axis": "mother",
+      "condition": {
+        "type": "FACT_PRESENT",
+        "factId": "queen_arwa_sacrifice_verified"
+      },
+      "text": {
+        "ar": "عرفتْ ليلى أخيراً أن أمَّها أروى لم تهرب من القصر... بل دخلتِ الختمَ كي لا يُساقَ أطفالُها إليه.",
+        "en": "Layla finally learned her mother Arwa never fled the palace... she entered the seal so her children would not be taken."
+      }
+    },
+    {
+      "id": "epi_mother_truth_hidden",
+      "axis": "mother",
+      "condition": {
+        "type": "FACT_ABSENT",
+        "factId": "queen_arwa_sacrifice_verified"
+      },
+      "text": {
+        "ar": "بقي الهمسُ تحت البلاط لغزاً ناقصاً... لا يعرفُ أحدٌ مَنِ التي حاولتْ أن تنظرَ إليها في العتمة.",
+        "en": "The whisper beneath the stone remained unfinished... no one ever named who looked back from beneath."
+      }
+    }
+  ]
+}

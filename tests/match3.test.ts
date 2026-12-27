@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createDefaultVitals,
   GRIMOIRE_RULES,
-  OVERHEAT_CONFIG,
-  SPELL_RULE_EFFECTS
+  OVERHEAT_CONFIG
 } from '../src/config/balance';
 import { PrincessVitalsSystem } from '../src/core/PrincessVitalsSystem';
 import { BoardModel, type ValidMove } from '../src/systems/match3/BoardModel';
@@ -12,16 +11,16 @@ import { MagicSynthesisEngine } from '../src/systems/match3/MagicSynthesisEngine
 import { WeightedSpawner } from '../src/systems/match3/WeightedSpawner';
 import type { ElementType } from '../src/types/gameTypes';
 
-const BASE_FOUR: ElementType[] = ['SUN_CIRCLE', 'LEAF_DIAMOND', 'FROST_HEX', 'FLAME_TRIANGLE'];
+const BASE_FOUR: ElementType[] = ['LIGHT', 'EARTH', 'WATER', 'FIRE'];
 
 function fillNonMatchingGrid(board: BoardModel): void {
   // Periodic pattern guaranteed to have zero 3-in-a-row matches
-  const pattern: ElementType[] = ['SUN_CIRCLE', 'LEAF_DIAMOND', 'FROST_HEX', 'FLAME_TRIANGLE'];
+  const pattern: ElementType[] = ['LIGHT', 'EARTH', 'WATER', 'FIRE'];
   for (let r = 0; r < board.rows; r++) {
     for (let c = 0; c < board.cols; c++) {
       if (board.grid[r][c].isQuestionBox) continue;
       const el = pattern[(r * 2 + c) % 4];
-      board.setPieceForTest(r, c, el, 'none');
+      board.setPieceForTest(r, c, el, 'none', false);
       board.setObstacleForTest(r, c, 'none');
     }
   }
@@ -55,18 +54,12 @@ describe('BoardModel + WeightedSpawner (500-move simulation & Deadlock)', () => 
   it('recovers from a forced deadlock via smartShuffle with >=1 valid move and 0 pre-existing matches', () => {
     const spawner = new WeightedSpawner({
       seed: 4242,
-      allowedElements: ['SUN_CIRCLE', 'LEAF_DIAMOND', 'FROST_HEX', 'FLAME_TRIANGLE', 'SHADOW_CRESCENT']
+      allowedElements: ['LIGHT', 'EARTH', 'WATER', 'FIRE', 'SHADOW']
     });
     const board = new BoardModel(spawner, { rows: 8, cols: 8 });
 
     // Craft a guaranteed deadlocked board (each element isolated in diagonal stripes of period 5)
-    const five: ElementType[] = [
-      'SUN_CIRCLE',
-      'LEAF_DIAMOND',
-      'FROST_HEX',
-      'FLAME_TRIANGLE',
-      'SHADOW_CRESCENT'
-    ];
+    const five: ElementType[] = ['LIGHT', 'EARTH', 'WATER', 'FIRE', 'SHADOW'];
     for (let r = 0; r < 8; r++) {
       for (let c = 0; c < 8; c++) {
         board.setPieceForTest(r, c, five[(r * 2 + c) % 5], 'none');
@@ -82,7 +75,7 @@ describe('BoardModel + WeightedSpawner (500-move simulation & Deadlock)', () => 
     expect(board.findValidMoves().length).toBeGreaterThanOrEqual(1);
   });
 
-  it('applies Soft Mercy tiers and ~16% BLOOD_SIGIL rate when bloodDebugEnabled is active', () => {
+  it('applies Soft Mercy tiers and ~16% Crimson Overload spawn rate when bloodDebugEnabled is active', () => {
     const spawner = new WeightedSpawner({
       seed: 999,
       allowedElements: BASE_FOUR,
@@ -96,13 +89,13 @@ describe('BoardModel + WeightedSpawner (500-move simulation & Deadlock)', () => 
     spawner.setConsecutiveFails(3);
     expect(spawner.getMercyFactor()).toBe(0.28);
 
-    let bloodCount = 0;
+    let corruptedCount = 0;
     const trials = 1000;
     for (let i = 0; i < trials; i++) {
-      if (spawner.spawnElement() === 'BLOOD_SIGIL') bloodCount += 1;
+      if (spawner.spawnPieceSpec().corrupted) corruptedCount += 1;
     }
-    expect(bloodCount).toBeGreaterThan(110);
-    expect(bloodCount).toBeLessThan(220);
+    expect(corruptedCount).toBeGreaterThan(110);
+    expect(corruptedCount).toBeLessThan(220);
   });
 });
 
@@ -133,8 +126,8 @@ describe('BoardModel Special + Special Combos (all 6) & 3-Hit Question Box', () 
         board.setObstacleForTest(0, 2, 'lock');
       }
 
-      board.setPieceForTest(3, 3, 'SUN_CIRCLE', c.a);
-      board.setPieceForTest(3, 4, 'LEAF_DIAMOND', c.b);
+      board.setPieceForTest(3, 3, 'LIGHT', c.a);
+      board.setPieceForTest(3, 4, 'EARTH', c.b);
 
       const res = board.executeSwap({ row: 3, col: 3 }, { row: 3, col: 4 });
       expect(res.valid).toBe(true);
@@ -170,10 +163,10 @@ describe('BoardModel Special + Special Combos (all 6) & 3-Hit Question Box', () 
     for (let hit = 1; hit <= 3; hit++) {
       fillNonMatchingGrid(board);
       // Craft an adjacent 3-match at row 2, cols 2..4 touching (3,3) via (2,3)
-      board.setPieceForTest(2, 2, 'SUN_CIRCLE', 'none');
-      board.setPieceForTest(2, 3, 'SUN_CIRCLE', 'none');
-      board.setPieceForTest(2, 4, 'FROST_HEX', 'none');
-      board.setPieceForTest(1, 4, 'SUN_CIRCLE', 'none');
+      board.setPieceForTest(2, 2, 'LIGHT', 'none');
+      board.setPieceForTest(2, 3, 'LIGHT', 'none');
+      board.setPieceForTest(2, 4, 'WATER', 'none');
+      board.setPieceForTest(1, 4, 'LIGHT', 'none');
 
       const res = board.executeSwap({ row: 1, col: 4 }, { row: 2, col: 4 });
       expect(res.valid).toBe(true);
@@ -186,159 +179,119 @@ describe('BoardModel Special + Special Combos (all 6) & 3-Hit Question Box', () 
   });
 });
 
-describe('MagicSynthesisEngine (16/16 Rules, Overheat, Low Mana & Move Cost)', () => {
-  it('can trigger all 16 rules in GRIMOIRE_RULES directly from SPELL_RULE_EFFECTS', () => {
+describe('MagicSynthesisEngine (21/21 V2 Rules, Crimson Overload, Overheat, Low Mana & Move Cost)', () => {
+  it('can trigger all 21 neutral interactions in GRIMOIRE_RULES (15 distinct + 6 self)', () => {
     const triggeredAll = new Set<string>();
 
-    // Test all 11 dual-element pairs
     for (const rule of GRIMOIRE_RULES) {
-      if (rule.formula.length === 2) {
-        const engine = new MagicSynthesisEngine();
-        const a = rule.formula[0] as ElementType;
-        const b = rule.formula[1] as ElementType;
-        engine.processPlayerMove({ primaryElement: a, maxMatchLength: 3, hasLTShape: false, currentMana: 100 });
-        const res = engine.processPlayerMove({
-          primaryElement: b,
-          maxMatchLength: 3,
-          hasLTShape: false,
-          currentMana: 100
-        });
-        expect(res.triggeredRules.some((t) => t.ruleId === rule.ruleId)).toBe(true);
-        // Altar slots MUST be empty immediately after dual synthesis fires
-        expect(res.altarSlotsAfter).toEqual([null, null]);
-        triggeredAll.add(rule.ruleId);
-      }
-    }
-
-    // Test all 4 single-element rules
-    const singleCases: Array<{ el: ElementType; len: number; lt: boolean; id: string }> = [
-      { el: 'SUN_CIRCLE', len: 5, lt: false, id: 'rule_pure_circle' },
-      { el: 'FROST_HEX', len: 4, lt: false, id: 'rule_frost_time' },
-      { el: 'SHADOW_CRESCENT', len: 3, lt: false, id: 'rule_shadow_tax' },
-      { el: 'BLOOD_SIGIL', len: 3, lt: false, id: 'rule_blood_basic' }
-    ];
-    for (const sc of singleCases) {
+      expect(rule.formula).toHaveLength(2);
       const engine = new MagicSynthesisEngine();
-      const res = engine.processPlayerMove({
-        primaryElement: sc.el,
-        maxMatchLength: sc.len,
-        hasLTShape: sc.lt,
+      const a = rule.formula[0] as ElementType;
+      const b = rule.formula[1] as ElementType;
+      engine.processPlayerMove({
+        primaryElement: a,
+        maxMatchLength: 3,
+        hasLTShape: false,
         currentMana: 100
       });
-      expect(res.triggeredRules.some((t) => t.ruleId === sc.id)).toBe(true);
-      triggeredAll.add(sc.id);
+      const res = engine.processPlayerMove({
+        primaryElement: b,
+        maxMatchLength: 3,
+        hasLTShape: false,
+        currentMana: 100
+      });
+      expect(res.triggeredRules.some((t) => t.ruleId === rule.ruleId)).toBe(true);
+      // Altar slots MUST be empty immediately after synthesis fires
+      expect(res.altarSlotsAfter).toEqual([null, null]);
+      triggeredAll.add(rule.ruleId);
     }
 
-    // Test stacking sequence rule LEAF -> SUN (triggers BOTH dawn_harmony and echo_of_dawn)
-    const seqEngine = new MagicSynthesisEngine();
-    seqEngine.processPlayerMove({
-      primaryElement: 'LEAF_DIAMOND',
-      maxMatchLength: 3,
-      hasLTShape: false,
-      currentMana: 100
-    });
-    const seqRes = seqEngine.processPlayerMove({
-      primaryElement: 'SUN_CIRCLE',
-      maxMatchLength: 3,
-      hasLTShape: false,
-      currentMana: 100,
-      baseMoveScore: 400
-    });
-    const seqIds = seqRes.triggeredRules.map((t) => t.ruleId);
-    expect(seqIds).toContain('rule_dawn_harmony');
-    expect(seqIds).toContain('rule_echo_of_dawn');
-    expect(seqRes.echoBonusScore).toBe(100); // 25% of 400
-    expect(seqRes.totalManaDelta).toBe(
-      SPELL_RULE_EFFECTS.rule_dawn_harmony.manaDelta + SPELL_RULE_EFFECTS.rule_echo_of_dawn.manaDelta
-    );
-    expect(seqRes.totalHpDelta).toBe(
-      SPELL_RULE_EFFECTS.rule_dawn_harmony.hpDelta + SPELL_RULE_EFFECTS.rule_echo_of_dawn.hpDelta
-    );
-    expect(seqRes.altarSlotsAfter).toEqual([null, null]);
-    triggeredAll.add('rule_echo_of_dawn');
-
-    expect(triggeredAll.size).toBe(16);
+    expect(triggeredAll.size).toBe(21);
   });
 
-  it('verifies FLAME+FROST cancel, BLOOD+SUN false light, FROST+BLOOD freeze(2), Overheat, and 0.5x low mana', () => {
-    // FLAME + FROST -> cancel_spell
+  it('verifies FIRE+WATER steam shift, Crimson LIGHT+SHADOW False Light, EARTH+SHADOW containment, Overheat (soul:0), and 0.5x low mana', () => {
+    // FIRE + WATER (safe) -> melt_ice_or_cancel
     const e1 = new MagicSynthesisEngine();
-    e1.processPlayerMove({ primaryElement: 'FLAME_TRIANGLE', maxMatchLength: 3, hasLTShape: false, currentMana: 100 });
-    const cancelRes = e1.processPlayerMove({
-      primaryElement: 'FROST_HEX',
+    e1.processPlayerMove({ primaryElement: 'FIRE', maxMatchLength: 3, hasLTShape: false, currentMana: 100 });
+    const steamRes = e1.processPlayerMove({
+      primaryElement: 'WATER',
       maxMatchLength: 3,
       hasLTShape: false,
       currentMana: 100
     });
-    expect(cancelRes.boardEffects[0].effect).toBe('cancel_spell');
-    expect(cancelRes.totalScoreDelta).toBe(0);
-    expect(cancelRes.totalManaDelta).toBe(-6);
+    expect(steamRes.boardEffects[0].effect).toBe('melt_ice_or_cancel');
+    expect(steamRes.totalScoreDelta).toBe(160);
+    expect(steamRes.totalManaDelta).toBe(-6);
 
-    // BLOOD + SUN -> clear_5x5 (+1500, soul -10, hp -14), and 0.5x when mana < 25
+    // LIGHT + SHADOW (Crimson Overload) -> False Light (+1100, soul -8, hp -14), and 0.5x when mana < 25
     const e2 = new MagicSynthesisEngine();
     const fullRes = e2.processPlayerMove({
-      primaryElement: 'SUN_CIRCLE',
+      primaryElement: 'LIGHT',
       maxMatchLength: 3,
       hasLTShape: false,
-      directPair: ['BLOOD_SIGIL', 'SUN_CIRCLE'],
+      directPair: ['LIGHT', 'SHADOW'],
+      directPairCorrupted: [true, false],
       currentMana: 100
     });
-    expect(fullRes.boardEffects.some((b) => b.effect === 'clear_5x5')).toBe(true);
-    expect(fullRes.totalScoreDelta).toBe(1500);
-    expect(fullRes.totalSoulDelta).toBe(-10);
+    expect(fullRes.crimsonOverloadCast).toBe(true);
+    expect(fullRes.boardEffects.some((b) => b.effect === 'false_light_5x5_truth_shock')).toBe(true);
+    expect(fullRes.totalScoreDelta).toBe(1100);
+    expect(fullRes.totalSoulDelta).toBe(-8);
     expect(fullRes.totalHpDelta).toBe(-14);
 
     const lowManaRes = e2.processPlayerMove({
-      primaryElement: 'SUN_CIRCLE',
+      primaryElement: 'LIGHT',
       maxMatchLength: 3,
       hasLTShape: false,
-      directPair: ['BLOOD_SIGIL', 'SUN_CIRCLE'],
+      directPair: ['LIGHT', 'SHADOW'],
+      directPairCorrupted: [true, false],
       currentMana: 20
     });
     expect(lowManaRes.lowManaWeakened).toBe(true);
     expect(lowManaRes.spellPowerMultiplier).toBe(0.5);
-    expect(lowManaRes.totalScoreDelta).toBe(750);
+    expect(lowManaRes.totalScoreDelta).toBe(550);
 
-    // FROST + BLOOD -> freeze_tiles (2, soul +0) & BoardModel freezes 2 tiles
+    // EARTH + SHADOW (safe) -> contain_corrupted_tile_to_ice (0 soul/hp toll) & BoardModel freezes tile
     const e3 = new MagicSynthesisEngine();
-    const freezeRes = e3.processPlayerMove({
-      primaryElement: 'FROST_HEX',
+    const containRes = e3.processPlayerMove({
+      primaryElement: 'EARTH',
       maxMatchLength: 3,
       hasLTShape: false,
-      directPair: ['FROST_HEX', 'BLOOD_SIGIL'],
+      directPair: ['EARTH', 'SHADOW'],
       currentMana: 100
     });
-    expect(freezeRes.totalFreezeShapesCount).toBe(2);
-    expect(freezeRes.totalSoulDelta).toBe(0);
-    expect(freezeRes.totalHpDelta).toBe(0);
+    expect(containRes.totalFreezeShapesCount).toBe(2);
+    expect(containRes.totalSoulDelta).toBe(0);
+    expect(containRes.totalHpDelta).toBe(0);
 
     const spawner = new WeightedSpawner({ seed: 55, allowedElements: BASE_FOUR });
     const board = new BoardModel(spawner, { rows: 8, cols: 8 });
-    const boardFreeze = board.applySpellBoardEffect('freeze_tiles', { row: 3, col: 3 }, 2);
+    const boardFreeze = board.applySpellBoardEffect('freeze_two_protect_memory', { row: 3, col: 3 }, 2);
     expect(boardFreeze.frozenCells).toHaveLength(2);
     for (const fc of boardFreeze.frozenCells) {
       expect(board.grid[fc.row][fc.col].obstacle).toBe('ice_1');
     }
 
-    // 3x consecutive FLAME -> Overheat (hp -5, soul -4)
+    // 3x consecutive FIRE -> Overheat (hp -5, fatigue +6, soul 0 from v2_core.json!)
     const e4 = new MagicSynthesisEngine();
     expect(
-      e4.processPlayerMove({ primaryElement: 'FLAME_TRIANGLE', maxMatchLength: 3, hasLTShape: false, currentMana: 100 })
+      e4.processPlayerMove({ primaryElement: 'FIRE', maxMatchLength: 3, hasLTShape: false, currentMana: 100 })
         .overheatTriggered
     ).toBe(false);
     expect(
-      e4.processPlayerMove({ primaryElement: 'FLAME_TRIANGLE', maxMatchLength: 3, hasLTShape: false, currentMana: 100 })
+      e4.processPlayerMove({ primaryElement: 'FIRE', maxMatchLength: 3, hasLTShape: false, currentMana: 100 })
         .overheatTriggered
     ).toBe(false);
-    const thirdFlame = e4.processPlayerMove({
-      primaryElement: 'FLAME_TRIANGLE',
+    const thirdFire = e4.processPlayerMove({
+      primaryElement: 'FIRE',
       maxMatchLength: 3,
       hasLTShape: false,
       currentMana: 100
     });
-    expect(thirdFlame.overheatTriggered).toBe(true);
-    expect(thirdFlame.totalHpDelta).toBe(OVERHEAT_CONFIG.hpDelta);
-    expect(thirdFlame.totalSoulDelta).toBe(OVERHEAT_CONFIG.soulDelta);
+    expect(thirdFire.overheatTriggered).toBe(true);
+    expect(thirdFire.totalHpDelta).toBe(OVERHEAT_CONFIG.hpDelta);
+    expect(thirdFire.totalSoulDelta).toBe(0);
+    expect(thirdFire.totalSoulDelta).toBe(OVERHEAT_CONFIG.soulDelta);
   });
 
   it('applies move fatigue cost strictly once per player move (not multiplied by cascades) and protects score >= 0', () => {
@@ -347,7 +300,7 @@ describe('MagicSynthesisEngine (16/16 Rules, Overheat, Low Mana & Move Cost)', (
 
     // Even if a single player move triggers 4 cascade steps, recordNormalMove is called ONCE
     vitals.recordNormalMove(false);
-    expect(vitals.getState().fatigue).toBe(0.85);
+    expect(vitals.getState().fatigue).toBe(0.62);
 
     // Score never drops below 0
     expect(juice.computeSafeScore(100, -250)).toBe(0);
@@ -356,34 +309,34 @@ describe('MagicSynthesisEngine (16/16 Rules, Overheat, Low Mana & Move Cost)', (
 });
 
 describe('JuiceController (Betraying Crimson Hint & Pitch Escalation)', () => {
-  it('selects BLOOD_SIGIL move when sanity < 30 and safe move when sanity >= 30', () => {
+  it('selects involvesCorrupted move when sanity < 30 and safe move when sanity >= 30', () => {
     const juice = new JuiceController();
     const moves: ValidMove[] = [
       {
         from: { row: 0, col: 0 },
         to: { row: 0, col: 1 },
         priority: 68,
-        elements: ['SUN_CIRCLE'],
-        involvesBlood: false,
+        elements: ['LIGHT'],
+        involvesCorrupted: false,
         isSpecialCombo: false
       },
       {
         from: { row: 4, col: 4 },
         to: { row: 4, col: 5 },
         priority: 30,
-        elements: ['BLOOD_SIGIL'],
-        involvesBlood: true,
+        elements: ['FIRE'],
+        involvesCorrupted: true,
         isSpecialCombo: false
       }
     ];
 
     const saneHint = juice.selectHintMove(moves, 60);
     expect(saneHint?.isBetrayingCrimsonHint).toBe(false);
-    expect(saneHint?.move.involvesBlood).toBe(false);
+    expect(saneHint?.move.involvesCorrupted).toBe(false);
 
     const betrayingHint = juice.selectHintMove(moves, 25);
     expect(betrayingHint?.isBetrayingCrimsonHint).toBe(true);
-    expect(betrayingHint?.move.involvesBlood).toBe(true);
+    expect(betrayingHint?.move.involvesCorrupted).toBe(true);
 
     expect(juice.getPitchDetuneCents(1)).toBe(0);
     expect(juice.getPitchDetuneCents(5)).toBe(400);

@@ -4,16 +4,27 @@ export interface SocketPoint {
   y: number;
 }
 
+export type ChainRole = 'clinic' | 'reserve';
+
 export interface ChainEdge {
   id: string;
   startSocket: number;
   endSocket: number;
+  role?: ChainRole;
 }
 
 export interface CrossingAnalysis {
   totalCrossings: number;
   crossedChainIds: Set<string>;
   crossingPairs: Array<[string, string]>;
+  clinicCrossed: boolean;
+}
+
+export interface ClinicPreservationResult {
+  allUntangled: boolean;
+  clinicUntangled: boolean;
+  withinMoveTarget: boolean;
+  clinicPreserved: boolean;
 }
 
 export interface SocketSwapResult {
@@ -99,10 +110,40 @@ export function analyzeChainCrossings(
     }
   }
 
+  const clinicCrossed = chains.some(
+    (c) => c.role === 'clinic' && crossedChainIds.has(c.id)
+  );
+
   return {
     totalCrossings: crossingPairs.length,
     crossedChainIds,
-    crossingPairs
+    crossingPairs,
+    clinicCrossed
+  };
+}
+
+/**
+ * Evaluates whether the Astral clinic chain (`role: 'clinic'`) was preserved cleanly
+ * without crossing and within `movesTarget`.
+ * NOTE: Exceeding `movesTarget` NEVER blocks winning `w3_mg1`; it only determines
+ * whether `w3_mg1_clinic_preserved` is recorded as `true`.
+ */
+export function evaluateClinicPreservation(
+  chains: readonly ChainEdge[],
+  sockets: readonly SocketPoint[],
+  movesUsed: number,
+  movesTarget: number
+): ClinicPreservationResult {
+  const analysis = analyzeChainCrossings(chains, sockets);
+  const allUntangled = analysis.totalCrossings === 0;
+  const clinicUntangled = !analysis.clinicCrossed;
+  const withinMoveTarget = movesUsed <= movesTarget;
+
+  return {
+    allUntangled,
+    clinicUntangled,
+    withinMoveTarget,
+    clinicPreserved: allUntangled && clinicUntangled && withinMoveTarget
   };
 }
 

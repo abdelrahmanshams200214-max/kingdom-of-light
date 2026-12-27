@@ -5,14 +5,24 @@ import {
   GAME_HEIGHT,
   GAME_WIDTH
 } from '../config/balance';
+import { WorldStateSystem } from '../core/world/WorldStateSystem';
 import { PORTRAIT_TEXTURE_KEY } from '../renderer/ProceduralAssets';
 import type {
   AppState,
   EndingDefinition,
   EndingId,
-  EndingSceneInitData
+  EndingSceneInitData,
+  EpilogueAxis,
+  LocalizedText
 } from '../types/gameTypes';
 import { REGISTRY_SERVICES_KEY, type GameRuntimeServices } from './BootScene';
+
+const EPILOGUE_AXIS_LABELS: Record<EpilogueAxis, LocalizedText> = {
+  policy: { ar: 'أثر المرسوم', en: 'Decree Aftermath' },
+  archive: { ar: 'أثر دار السجل', en: 'Archive House' },
+  brothers: { ar: 'مصير الإخوة', en: 'The Three Brothers' },
+  mother: { ar: 'سرّ الملكة أروى', en: 'Queen Arwa’s Truth' }
+};
 
 export class EndingScene extends Phaser.Scene {
   private services!: GameRuntimeServices;
@@ -32,7 +42,13 @@ export class EndingScene extends Phaser.Scene {
 
   public init(data?: EndingSceneInitData): void {
     this.services = this.game.registry.get(REGISTRY_SERVICES_KEY) as GameRuntimeServices;
-    this.endingId = data?.endingId ?? this.services.story.evaluateEnding();
+    this.endingId =
+      data?.endingId ??
+      this.services.story.evaluateEnding(undefined, {
+        atEndingGate: true,
+        chapterChoicesMade: this.services.saveData.chapterChoicesMade,
+        decisionLedger: this.services.saveData.decisionLedger
+      });
     this.endingDef = ENDING_BY_ID[this.endingId];
     this.isPreview = Boolean(data?.isPreview);
   }
@@ -213,6 +229,42 @@ export class EndingScene extends Phaser.Scene {
       linesWrap.append(p);
     }
 
+    // 4-Axis Epilogue Variants (layered cleanly over the chosen ending without adding a 5th ending)
+    const variants = WorldStateSystem.buildEpilogueVariants(
+      WorldStateSystem.buildEvalContext(this.services.saveData)
+    );
+    const variantsSection = document.createElement('div');
+    variantsSection.id = 'ending-epilogue-variants';
+    variantsSection.className = 'kol-epilogue-list';
+
+    if (variants.length > 0) {
+      const varHeading = document.createElement('div');
+      varHeading.className = 'kol-epilogue-heading';
+      varHeading.textContent = i18n.t({
+        ar: 'صدى قراراتك في المملكة',
+        en: 'Echoes of Your Choices Across the Realm'
+      });
+      variantsSection.append(varHeading);
+
+      for (const variant of variants) {
+        const item = document.createElement('div');
+        item.className = 'kol-epilogue-card';
+        item.dataset.epilogueAxis = variant.axis;
+        item.dataset.epilogueId = variant.id;
+
+        const axisLabel = document.createElement('div');
+        axisLabel.className = 'kol-epilogue-axis';
+        axisLabel.textContent = i18n.t(EPILOGUE_AXIS_LABELS[variant.axis]);
+
+        const textEl = document.createElement('p');
+        textEl.className = 'kol-epilogue-text';
+        textEl.textContent = i18n.t(variant.text);
+
+        item.append(axisLabel, textEl);
+        variantsSection.append(item);
+      }
+    }
+
     const summary = document.createElement('div');
     summary.className = 'kol-choice-bridge kol-tabular';
     const ns = story.getState();
@@ -291,7 +343,11 @@ export class EndingScene extends Phaser.Scene {
       'danger'
     );
 
-    card.append(title, linesWrap, summary, actions);
+    if (variants.length > 0) {
+      card.append(title, linesWrap, variantsSection, summary, actions);
+    } else {
+      card.append(title, linesWrap, summary, actions);
+    }
     this.rootEl.append(topBar, card);
   }
 

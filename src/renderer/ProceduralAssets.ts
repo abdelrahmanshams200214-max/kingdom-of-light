@@ -2,13 +2,15 @@ import Phaser from 'phaser';
 import type { ElementType, PortraitKey } from '../types/gameTypes';
 
 export const ELEMENT_TEXTURE_KEY: Record<ElementType, string> = {
-  SUN_CIRCLE: 'rune_sun',
-  LEAF_DIAMOND: 'rune_leaf',
-  FROST_HEX: 'rune_frost',
-  FLAME_TRIANGLE: 'rune_flame',
-  SHADOW_CRESCENT: 'rune_shadow',
-  BLOOD_SIGIL: 'rune_blood'
+  FIRE: 'rune_fire',
+  WATER: 'rune_water',
+  EARTH: 'rune_earth',
+  AIR: 'rune_air',
+  LIGHT: 'rune_light',
+  SHADOW: 'rune_shadow'
 };
+
+export const CRIMSON_OVERLAY_TEXTURE_KEY = 'crimson_overlay';
 
 export const PORTRAIT_TEXTURE_KEY: Record<PortraitKey, string> = {
   naive_happy: 'portrait_naive_happy',
@@ -30,6 +32,7 @@ export const PORTRAIT_CRACK_TEXTURE_KEY: Record<1 | 2 | 3, string> = {
 export class ProceduralAssets {
   public static generateAll(scene: Phaser.Scene): void {
     this.generateRunes(scene);
+    this.generateCrimsonOverlay(scene);
     this.generateObstacles(scene);
     this.generateQuestionBoxes(scene);
     this.generateMagicCircle(scene);
@@ -57,10 +60,9 @@ export class ProceduralAssets {
   }
 
   private static generateRunes(scene: Phaser.Scene): void {
-    // 1. SUN_CIRCLE — Radiant Golden Circle (#F59E0B) with 8 rays and 1px dark rim
-    this.makeTexture(scene, 'rune_sun', 32, 32, (g) => {
-      // Rays
-      g.fillStyle(0x18181b, 1);
+    // 1. LIGHT — Radiant Golden Circle (#F59E0B) with 8 rays and 2px #451A03 dark outline
+    this.makeTexture(scene, 'rune_light', 32, 32, (g) => {
+      g.fillStyle(0x451a03, 1);
       g.fillRect(14, 1, 4, 30);
       g.fillRect(1, 14, 30, 4);
       g.fillStyle(0xf59e0b, 1);
@@ -74,9 +76,9 @@ export class ProceduralAssets {
       g.fillRect(5, 24, 3, 3);
       g.fillRect(24, 24, 3, 3);
 
-      // Outer 1px dark outline circle
-      g.fillStyle(0x18181b, 1);
-      g.fillCircle(16, 16, 10);
+      // Outer 2px dark outline circle (#451A03)
+      g.fillStyle(0x451a03, 1);
+      g.fillCircle(16, 16, 11);
       // Warm amber body
       g.fillStyle(0xf59e0b, 1);
       g.fillCircle(16, 16, 9);
@@ -90,13 +92,13 @@ export class ProceduralAssets {
       g.fillRect(13, 12, 2, 2);
     });
 
-    // 2. LEAF_DIAMOND — Crisp Emerald Diamond (#10B981) with botanical vein
-    this.makeTexture(scene, 'rune_leaf', 32, 32, (g) => {
+    // 2. EARTH — Crisp Emerald Solid Diamond (#10B981) with 2px #064E3B dark outline
+    this.makeTexture(scene, 'rune_earth', 32, 32, (g) => {
       const outer = [
-        new Phaser.Geom.Point(16, 2),
-        new Phaser.Geom.Point(30, 16),
-        new Phaser.Geom.Point(16, 30),
-        new Phaser.Geom.Point(2, 16)
+        new Phaser.Geom.Point(16, 1),
+        new Phaser.Geom.Point(31, 16),
+        new Phaser.Geom.Point(16, 31),
+        new Phaser.Geom.Point(1, 16)
       ];
       const body = [
         new Phaser.Geom.Point(16, 4),
@@ -111,14 +113,14 @@ export class ProceduralAssets {
         new Phaser.Geom.Point(8, 16)
       ];
 
-      g.fillStyle(0x09090b, 1);
+      g.fillStyle(0x064e3b, 1);
       g.fillPoints(outer, true);
       g.fillStyle(0x059669, 1);
       g.fillPoints(body, true);
       g.fillStyle(0x10b981, 1);
       g.fillPoints(inner, true);
 
-      // Bright botanical central stem & veins
+      // Bright stone-leaf central facet & veins
       g.fillStyle(0xa7f3d0, 1);
       g.fillRect(15, 8, 2, 16);
       g.fillRect(11, 13, 4, 2);
@@ -129,8 +131,8 @@ export class ProceduralAssets {
       g.fillRect(14, 9, 2, 3);
     });
 
-    // 3. FROST_HEX — Crystalline Sky Hexagon (#38BDF8) with snowflake core
-    this.makeTexture(scene, 'rune_frost', 32, 32, (g) => {
+    // 3. WATER — Crystalline Sky Hexagon/Drop (#38BDF8) with 2px #0F172A dark outline
+    this.makeTexture(scene, 'rune_water', 32, 32, (g) => {
       const hex = (r: number) => {
         const pts: Phaser.Geom.Point[] = [];
         for (let i = 0; i < 6; i++) {
@@ -145,14 +147,14 @@ export class ProceduralAssets {
         return pts;
       };
 
-      g.fillStyle(0x0c1929, 1);
-      g.fillPoints(hex(14), true);
+      g.fillStyle(0x0f172a, 1);
+      g.fillPoints(hex(14.5), true);
       g.fillStyle(0x0284c7, 1);
-      g.fillPoints(hex(12.5), true);
+      g.fillPoints(hex(12.2), true);
       g.fillStyle(0x38bdf8, 1);
-      g.fillPoints(hex(10.5), true);
+      g.fillPoints(hex(10.2), true);
 
-      // Ice crystal cross motif
+      // Water crystal core motif
       g.fillStyle(0xe0f2fe, 1);
       g.fillRect(15, 7, 2, 18);
       g.fillRect(7, 15, 18, 2);
@@ -164,12 +166,12 @@ export class ProceduralAssets {
       g.fillRect(14, 14, 4, 4);
     });
 
-    // 4. FLAME_TRIANGLE — Fiery Orange Triangle (#F97316) with ember tongue
-    this.makeTexture(scene, 'rune_flame', 32, 32, (g) => {
+    // 4. FIRE — Fiery Orange Triangle (#F97316) with 2px #09090B dark outline
+    this.makeTexture(scene, 'rune_fire', 32, 32, (g) => {
       const outer = [
-        new Phaser.Geom.Point(16, 2),
-        new Phaser.Geom.Point(30, 28),
-        new Phaser.Geom.Point(2, 28)
+        new Phaser.Geom.Point(16, 1),
+        new Phaser.Geom.Point(31, 29),
+        new Phaser.Geom.Point(1, 29)
       ];
       const body = [
         new Phaser.Geom.Point(16, 5),
@@ -182,7 +184,7 @@ export class ProceduralAssets {
         new Phaser.Geom.Point(10, 24)
       ];
 
-      g.fillStyle(0x18181b, 1);
+      g.fillStyle(0x09090b, 1);
       g.fillPoints(outer, true);
       g.fillStyle(0xea580c, 1);
       g.fillPoints(body, true);
@@ -197,35 +199,34 @@ export class ProceduralAssets {
       g.fillRect(15, 19, 2, 4);
     });
 
-    // 5. SHADOW_CRESCENT — Deep Violet Crescent Moon (#8B5CF6) with star glint
+    // 5. SHADOW — Deep Violet Crescent Moon (#8B5CF6) with 2px #1E1B4B dark outline
     this.makeTexture(scene, 'rune_shadow', 32, 32, (g) => {
-      // Dark crescent silhouette built from pixel blocks for razor-sharp pixel art
-      const outerR = 12;
+      const outerR = 11.5;
       const cx = 15;
       const cy = 16;
       const cutX = 20;
       const cutY = 14;
-      const cutR = 9;
+      const cutR = 8.5;
 
-      for (let y = 2; y < 30; y++) {
-        for (let x = 2; x < 30; x++) {
+      for (let y = 1; y < 31; y++) {
+        for (let x = 1; x < 31; x++) {
           const dOut = Math.hypot(x - cx, y - cy);
           const dCut = Math.hypot(x - cutX, y - cutY);
           const inCrescent = dOut <= outerR && dCut >= cutR;
-          const inBorder = dOut <= outerR + 1.4 && dCut >= cutR - 1.3;
+          const inBorder = dOut <= outerR + 2.0 && dCut >= cutR - 1.8;
           if (inCrescent) {
             const highlight = dOut <= outerR - 2 && x < 14;
             g.fillStyle(highlight ? 0xa78bfa : 0x8b5cf6, 1);
             g.fillRect(x, y, 1, 1);
           } else if (inBorder) {
-            g.fillStyle(0x1e1036, 1);
+            g.fillStyle(0x1e1b4b, 1);
             g.fillRect(x, y, 1, 1);
           }
         }
       }
 
       // Small nocturnal 4-point star inside the crescent arc
-      g.fillStyle(0x1e1036, 1);
+      g.fillStyle(0x1e1b4b, 1);
       g.fillRect(21, 10, 5, 5);
       g.fillStyle(0xede9fe, 1);
       g.fillRect(23, 9, 1, 7);
@@ -234,54 +235,124 @@ export class ProceduralAssets {
       g.fillRect(23, 12, 1, 1);
     });
 
-    // 6. BLOOD_SIGIL — Fractured Crimson Forbidden Seal (#BE123C) with black rim
-    this.makeTexture(scene, 'rune_blood', 32, 32, (g) => {
-      // Spiked octagonal dark seal
-      const pts = [
-        new Phaser.Geom.Point(10, 3),
-        new Phaser.Geom.Point(22, 3),
-        new Phaser.Geom.Point(29, 10),
-        new Phaser.Geom.Point(29, 22),
-        new Phaser.Geom.Point(22, 29),
-        new Phaser.Geom.Point(10, 29),
-        new Phaser.Geom.Point(3, 22),
-        new Phaser.Geom.Point(3, 10)
+    // 6. AIR — Thick Connected Spiral-Wing Silhouette (#64748B fill, #F8FAFC core, 2px #0F172A stroke)
+    // High-contrast geometry readable down to 18x18px across both light and dark worlds
+    this.makeTexture(scene, 'rune_air', 32, 32, (g) => {
+      const mask: boolean[][] = Array.from({ length: 32 }, () => new Array<boolean>(32).fill(false));
+      const core: boolean[][] = Array.from({ length: 32 }, () => new Array<boolean>(32).fill(false));
+
+      const paintDisc = (grid: boolean[][], cx: number, cy: number, r: number) => {
+        for (let y = Math.max(2, Math.floor(cy - r)); y <= Math.min(29, Math.ceil(cy + r)); y++) {
+          for (let x = Math.max(2, Math.floor(cx - r)); x <= Math.min(29, Math.ceil(cx + r)); x++) {
+            if (Math.hypot(x - cx, y - cy) <= r) {
+              grid[y][x] = true;
+            }
+          }
+        }
+      };
+
+      // Sweeping connected wing-spiral spine (left plume -> central vortex -> upper crest -> lower tail)
+      const spine: Array<[number, number, number]> = [
+        [6, 21, 3.6],
+        [9, 18, 4.1],
+        [13, 14, 4.6],
+        [17, 10, 4.6],
+        [22, 8, 4.0],
+        [25, 11, 3.6],
+        [24, 15, 3.5],
+        [20, 18, 4.0],
+        [15, 20, 4.3],
+        [11, 23, 3.8],
+        [16, 25, 3.3],
+        [21, 24, 3.1]
       ];
-      const inner = [
-        new Phaser.Geom.Point(11, 5),
-        new Phaser.Geom.Point(21, 5),
-        new Phaser.Geom.Point(27, 11),
-        new Phaser.Geom.Point(27, 21),
-        new Phaser.Geom.Point(21, 27),
-        new Phaser.Geom.Point(11, 27),
-        new Phaser.Geom.Point(5, 21),
-        new Phaser.Geom.Point(5, 11)
-      ];
+      for (const [cx, cy, r] of spine) {
+        paintDisc(mask, cx, cy, r);
+        paintDisc(core, cx, cy, Math.max(1.4, r - 2.1));
+      }
 
+      // Draw crisp 2px #0F172A outer stroke around entire connected wing mass
+      for (let y = 0; y < 32; y++) {
+        for (let x = 0; x < 32; x++) {
+          if (mask[y][x]) continue;
+          let nearBody = false;
+          for (let dy = -2; dy <= 2 && !nearBody; dy++) {
+            for (let dx = -2; dx <= 2; dx++) {
+              const ny = y + dy;
+              const nx = x + dx;
+              if (ny >= 0 && ny < 32 && nx >= 0 && nx < 32 && mask[ny][nx]) {
+                if (dx * dx + dy * dy <= 5) {
+                  nearBody = true;
+                  break;
+                }
+              }
+            }
+          }
+          if (nearBody) {
+            g.fillStyle(0x0f172a, 1);
+            g.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+
+      // Draw #64748B slate-wind body and bright #F8FAFC inner core
+      for (let y = 0; y < 32; y++) {
+        for (let x = 0; x < 32; x++) {
+          if (!mask[y][x]) continue;
+          g.fillStyle(core[y][x] ? 0xf8fafc : 0x64748b, 1);
+          g.fillRect(x, y, 1, 1);
+        }
+      }
+
+      // Crisp eye of the spiral for instant shape recognition at 18px
+      g.fillStyle(0x0f172a, 1);
+      g.fillRect(18, 12, 3, 3);
+      g.fillStyle(0xf8fafc, 1);
+      g.fillRect(19, 13, 1, 1);
+    });
+  }
+
+  /**
+   * Crimson Overload Overlay (`crimson_overlay`, 36×36 drawn at depth 17 above obstacles):
+   * - 4 crisp crimson corner ticks (#FB7185 / #FDA4AF with #09090B outline)
+   * - 8×8px top-right crimson seal badge (#09090B rim + #FB7185 body + #FFF1F2 spark)
+   */
+  private static generateCrimsonOverlay(scene: Phaser.Scene): void {
+    this.makeTexture(scene, CRIMSON_OVERLAY_TEXTURE_KEY, 36, 36, (g) => {
+      // 4 high-contrast corner brackets (dark backing + bright #FB7185/#FDA4AF core)
+      const drawCorner = (x: number, y: number, dx: number, dy: number) => {
+        // Dark outline backing (#09090B)
+        g.fillStyle(0x09090b, 1);
+        g.fillRect(dx > 0 ? x : x - 8, y, 9, 4);
+        g.fillRect(x, dy > 0 ? y : y - 8, 4, 9);
+        // Bright crimson core (#FB7185)
+        g.fillStyle(0xfb7185, 1);
+        g.fillRect(dx > 0 ? x + 1 : x - 7, y + 1, 7, 2);
+        g.fillRect(x + 1, dy > 0 ? y + 1 : y - 7, 2, 7);
+        // Inner rose highlight (#FDA4AF)
+        g.fillStyle(0xfda4af, 1);
+        g.fillRect(x + 1, y + 1, 2, 2);
+      };
+
+      drawCorner(1, 1, 1, 1); // Top-left
+      drawCorner(31, 1, -1, 1); // Top-right backing
+      drawCorner(1, 31, 1, -1); // Bottom-left
+      drawCorner(31, 31, -1, -1); // Bottom-right
+
+      // Subtle glowing crimson fracture notches on edges
+      g.fillStyle(0xfb7185, 0.9);
+      g.fillRect(2, 16, 2, 4);
+      g.fillRect(16, 32, 4, 2);
+
+      // Mandatory 8×8px top-right Crimson Overload badge (x: 27..35, y: 1..9)
       g.fillStyle(0x09090b, 1);
-      g.fillPoints(pts, true);
-      g.fillStyle(0x881337, 1);
-      g.fillPoints(inner, true);
-
-      // Crimson core slab
-      g.fillStyle(0xbe123c, 1);
-      g.fillRect(8, 8, 16, 16);
-
-      // Dark obsidian cracks across seal
-      g.fillStyle(0x09090b, 1);
-      g.fillRect(7, 15, 18, 2);
-      g.fillRect(15, 7, 2, 18);
-      g.fillRect(10, 10, 2, 5);
-      g.fillRect(20, 17, 2, 5);
-
-      // Glowing crimson pulse in fissures
+      g.fillRect(27, 1, 8, 8);
+      g.fillStyle(0xfb7185, 1);
+      g.fillRect(28, 2, 6, 6);
       g.fillStyle(0xfda4af, 1);
-      g.fillRect(14, 14, 4, 4);
+      g.fillRect(29, 3, 4, 4);
       g.fillStyle(0xfff1f2, 1);
-      g.fillRect(15, 15, 2, 2);
-      g.fillStyle(0xf43f5e, 1);
-      g.fillRect(11, 11, 2, 2);
-      g.fillRect(19, 19, 2, 2);
+      g.fillRect(30, 4, 2, 2);
     });
   }
 
@@ -332,15 +403,22 @@ export class ProceduralAssets {
       g.fillRect(15, 15, 2, 5);
     });
 
-    // obs_sand — oblivion sand layer
+    // obs_sand — oblivion sand layer (max alpha 0.62 with central peek window so runes/crimson remain readable)
     this.makeTexture(scene, 'obs_sand', 32, 32, (g) => {
-      g.fillStyle(0xa88456, 0.85);
-      g.fillRect(1, 1, 30, 30);
-      g.lineStyle(1, 0x5c4429, 1);
+      g.fillStyle(0xa88456, 0.62);
+      g.fillRect(1, 1, 30, 8);
+      g.fillRect(1, 23, 30, 8);
+      g.fillRect(1, 9, 8, 14);
+      g.fillRect(23, 9, 8, 14);
+      // Translucent center window so underlying element glyph remains visible
+      g.fillStyle(0xa88456, 0.34);
+      g.fillRect(9, 9, 14, 14);
+      g.lineStyle(1, 0x5c4429, 0.85);
       g.strokeRect(1, 1, 30, 30);
-      for (let y = 3; y < 29; y += 3) {
-        for (let x = 3; x < 29; x += 4) {
-          g.fillStyle((x + y) % 2 === 0 ? 0xd6b484 : 0x785937, 0.9);
+      for (let y = 3; y < 29; y += 4) {
+        for (let x = 3; x < 29; x += 5) {
+          if (x >= 10 && x <= 20 && y >= 10 && y <= 20) continue;
+          g.fillStyle((x + y) % 2 === 0 ? 0xd6b484 : 0x785937, 0.62);
           g.fillRect(x + (y % 2), y, 2, 2);
         }
       }
